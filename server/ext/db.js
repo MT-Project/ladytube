@@ -53,6 +53,14 @@ function initSchema() {
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
+        -- スクリーンショットのタグ (v3.18.0。名前は動画のタグと同じ。スクショが消えれば ON DELETE CASCADE で一緒に消える)
+        CREATE TABLE IF NOT EXISTS ext_screenshot_tags (
+            screenshot_id INTEGER NOT NULL REFERENCES screenshots(id) ON DELETE CASCADE,
+            tag           TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (screenshot_id, tag)
+        );
+        CREATE INDEX IF NOT EXISTS idx_ext_screenshot_tags_tag ON ext_screenshot_tags(tag);
+
         -- ブックマーク フォルダ
         CREATE TABLE IF NOT EXISTS ext_bookmark_folders (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,

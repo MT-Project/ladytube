@@ -4,6 +4,9 @@ import { css } from '@linaria/core';
 import Navbar from '../components/Navbar';
 import { theme } from '../theme';
 import { api } from '../services/api';
+import { extApi } from '../services/extApi';
+import ExtSelectionFabs from '../components/ExtSelection';
+import { openShotBulkMenu } from '../utils/screenshotTags';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Linaria styles
@@ -24,6 +27,8 @@ const styles = {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
         margin-bottom: 1.5rem;
     `,
     title: css`
@@ -44,7 +49,17 @@ const styles = {
     headerControls: css`
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 0.75rem;
+    `,
+    tagSelect: css`
+        background-color: ${theme.colors.bg.tertiary};
+        color: ${theme.colors.text.primary};
+        border: 1px solid ${theme.colors.border.primary};
+        border-radius: 0.25rem;
+        padding: 0.4rem 0.5rem;
+        font-size: 0.875rem;
+        max-width: 14rem;
     `,
     perPageGroup: css`
         display: flex;
@@ -166,6 +181,8 @@ export default function ScreenshotGalleryPage() {
     const currentPage = !isNaN(pageParam) && pageParam > 0 ? pageParam : 1;
     const sort = searchParams.get('sort') || 'recent';
     const seed = searchParams.get('seed') || '';
+    // LadyTube: スクリーンショットのタグ (v3.18.0)。tag = タグ名での絞り込み、'#none' = タグの無いスクリーンショット (# 始まりはタグ名にならない)
+    const tagParam = searchParams.get('tag') || '';
 
     const allowedPerPages = [40, 60, 100];
     const perPageParam = parseInt(searchParams.get('perPage'), 10);
@@ -177,6 +194,9 @@ export default function ScreenshotGalleryPage() {
     const [screenshots, setScreenshots] = useState([]);
     const [totalCount, setTotalCount] = useState(0);
     const [loading, setLoading] = useState(false);
+    const [tagCounts, setTagCounts] = useState(null);   // { tags: [{ tag, count }], total, untagged } (絞り込みの選択肢)
+    const [selMode, setSelMode] = useState(false);
+    const [selected, setSelected] = useState(() => new Map());   // 選んだスクリーンショット (id -> 行)
 
     // URLの初期パラメータ同期
     useEffect(() => {
@@ -228,6 +248,8 @@ export default function ScreenshotGalleryPage() {
             if (sort === 'random' && seed) {
                 params.seed = seed;
             }
+            if (tagParam === '#none') params.untagged = '1';
+            else if (tagParam) params.tag = tagParam;
 
             const data = await api.getScreenshotGallery(params);
             const items = data.screenshots || (Array.isArray(data) ? data : []);
@@ -253,9 +275,13 @@ export default function ScreenshotGalleryPage() {
 
     useEffect(() => {
         fetchScreenshots();
-    }, [currentPage, sort, seed, itemsPerPage]);
+    }, [currentPage, sort, seed, itemsPerPage, tagParam]);
+
+    const loadTagCounts = () => { extApi.screenshotTagCounts().then(setTagCounts, () => { /* 読めなければ絞り込みの選択肢が出ないだけ */ }); };
+    useEffect(() => { loadTagCounts(); }, []);
 
     const updateParams = (updates, scrollToTop = false) => {
+        setSelected(new Map());   // LadyTube: ページ・並び・絞り込みが変わるときは選択を解除する (見えない所の一括操作を避ける。v3.18.0)
         const next = new URLSearchParams(searchParams);
         for (const [key, val] of Object.entries(updates)) {
             if (val === null || val === undefined) {
@@ -291,7 +317,17 @@ export default function ScreenshotGalleryPage() {
         updateParams({ page: newPage.toString() }, true);
     };
 
+    const handleTagChange = (v) => updateParams({ tag: v || null, page: '1' }, true);
+
+    // 一括操作のあと: 選択を解除して、一覧と絞り込みの枚数を読み直す
+    const afterBulk = () => { setSelected(new Map()); fetchScreenshots(); loadTagCounts(); };
+
     const handleCardClick = (e, shot) => {
+        if (selMode) {
+            e.preventDefault();
+            setSelected(prev => { const m = new Map(prev); if (m.has(shot.id)) m.delete(shot.id); else m.set(shot.id, shot); return m; });
+            return;
+        }
         sessionStorage.setItem('screenshotGalleryScroll', window.scrollY.toString());
         if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
             e.preventDefault();
@@ -310,6 +346,12 @@ export default function ScreenshotGalleryPage() {
                         <span>のスクリーンショット</span>
                     </h1>
                     <div className={styles.headerControls}>
+                        <select className={styles.tagSelect} value={tagParam} onChange={(e) => handleTagChange(e.target.value)} title="タグで絞り込み">
+                            <option value="">タグ: すべて</option>
+                            {tagCounts && <option value="#none">{'タグなし (' + tagCounts.untagged + ')'}</option>}
+                            {tagCounts && tagCounts.tags.map(t => <option key={t.tag} value={t.tag}>{t.tag + ' (' + t.count + ')'}</option>)}
+                            {tagParam && tagParam !== '#none' && !(tagCounts && tagCounts.tags.some(t => t.tag.toLowerCase() === tagParam.toLowerCase())) && <option value={tagParam}>{tagParam + ' (0)'}</option>}
+                        </select>
                         <div className={styles.perPageGroup} title="1ページあたりの表示件数">
                             {allowedPerPages.map(cnt => (
                                 <div
@@ -347,8 +389,9 @@ export default function ScreenshotGalleryPage() {
                             onDragStart={(e) => e.preventDefault()}
                             onClick={(e) => handleCardClick(e, shot)}
                             title={`${shot.path || ''}${shot.display_name ? ' ' + shot.display_name : ''}`}
-                            className={styles.card}
+                            className={styles.card + (selMode && selected.has(shot.id) ? ' wlext-sel-on' : '')}
                         >
+                            {selMode && <div className={'wlext-sel-badge' + (selected.has(shot.id) ? ' on' : '')}>{selected.has(shot.id) ? '✓' : ''}</div>}
                             {shot.id ? (
                                 <img
                                     src={`/api/screenshot/${shot.id}/image`}
@@ -365,13 +408,18 @@ export default function ScreenshotGalleryPage() {
                                     No Image
                                 </div>
                             )}
+                            {shot.tags && shot.tags.length > 0 && (
+                                <div className="wlext-shot-tags" title={shot.tags.join('、')}>
+                                    {shot.tags[0] + (shot.tags.length > 1 ? ' +' + (shot.tags.length - 1) : '')}
+                                </div>
+                            )}
                         </Link>
                     ))}
                 </div>
 
                 {!loading && totalCount === 0 && (
                     <div className={styles.empty}>
-                        <p style={{ fontSize: '1.25rem' }}>スクリーンショットはありません</p>
+                        <p style={{ fontSize: '1.25rem' }}>{tagParam ? '該当するスクリーンショットはありません' : 'スクリーンショットはありません'}</p>
                     </div>
                 )}
 
@@ -405,6 +453,13 @@ export default function ScreenshotGalleryPage() {
                     </div>
                 )}
             </div>
+
+            {/* LadyTube: 選択モードの一括操作 (タグを付ける・外す。v3.18.0) */}
+            <ExtSelectionFabs selectionMode={selMode} selectedIds={selected}
+                onToggleMode={() => { setSelMode(m => !m); setSelected(new Map()); }}
+                onSelectAll={() => setSelected(prev => new Map([...prev, ...screenshots.map(x => [x.id, x])]))}
+                onDeselectAll={() => setSelected(new Map())}
+                onMenu={() => openShotBulkMenu({ shots: new Map(selected), done: afterBulk })} />
         </div>
     );
 }

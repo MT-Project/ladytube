@@ -8,6 +8,7 @@
 const { db, splitList, joinList, getSetting, setSetting } = require('../db');
 const library = require('../library');
 const seriestags = require('./seriestags');
+const shottags = require('./screenshottags');
 
 const PRESET_TAGS_KEY = 'preset_tags';
 const TAG_LAYOUT_KEY = 'ext_video_tag_layout';
@@ -58,6 +59,7 @@ function replaceTag(before, after) {
     replaceInStringArraySetting(PRESET_TAGS_KEY, before, after, false);
     replaceInStringArraySetting(TAG_LAYOUT_KEY, before, after, true);
     seriestags.renameTag(before, after);   // シリーズから自動で付けるタグ (v3.17.0)
+    shottags.renameTag(before, after);     // スクリーンショットのタグ (v3.18.0)
     return info.changes;
 }
 
@@ -143,6 +145,7 @@ function deleteTag(name) {
     replaceInStringArraySetting(PRESET_TAGS_KEY, name, null, false);
     replaceInStringArraySetting(TAG_LAYOUT_KEY, name, null, true);
     seriestags.dropTag(name);   // シリーズから自動で付けるタグ (v3.17.0)。残すと、次にそのシリーズへ入った動画に消したタグが戻る
+    shottags.dropTag(name);     // スクリーンショットのタグ (v3.18.0)
     return info.changes;
 }
 

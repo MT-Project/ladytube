@@ -48,4 +48,7 @@ export const extApi = {
     bmDeleteFolder: (id) => extSend('DELETE', '/ext/api/bookmark/folders/' + id),
     // スクリーンショット枚数
     ssCounts: (ids) => extGet('/ext/api/screenshots/counts?ids=' + ids.join(',')),
+    // スクリーンショットのタグ (v3.18.0)。mode は 'set' | 'add' | 'remove'
+    setScreenshotTags: (ids, tags, mode) => extSend('POST', '/ext/api/screenshots/tags', { ids, tags, mode }),
+    screenshotTagCounts: () => extGet('/ext/api/screenshots/tag-counts'),
 };

@@ -161,7 +161,8 @@ const getScreenshots = (req, res) => {
         if (!video) return res.status(404).json({ error: 'Video not found' });
 
         const shots = db.prepare('SELECT id, timestamp, created_at FROM screenshots WHERE hash = ? ORDER BY timestamp ASC').all(video.hash);
-        res.json(shots);
+        // LadyTube: スクリーンショットのタグ (v3.18.0。server/ext/routes/screenshottags.js)
+        res.json(require('./ext/routes/screenshottags').withTags(shots));
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -237,7 +238,10 @@ const getScreenshotGallery = (req, res) => {
 
     try {
         let orderBy = 's.created_at DESC';
-        const queryParams = [];
+        // LadyTube: タグの絞り込み (tag / untagged=1。v3.18.0。server/ext/routes/screenshottags.js)
+        const shotTags = require('./ext/routes/screenshottags');
+        const where = shotTags.galleryWhere(req.query);
+        const queryParams = [...where.params];
 
         if (sort === 'random') {
             const seedVal = parseInt(seed, 10);
@@ -254,7 +258,8 @@ const getScreenshotGallery = (req, res) => {
             FROM screenshots s
             JOIN metadata m ON s.hash = m.hash
             JOIN files f ON f.hash = m.hash
-        `).get();
+            WHERE 1 = 1${where.sql}
+        `).get(...where.params);
         const total = totalRow ? totalRow.count : 0;
 
         queryParams.push(limit, offset);
@@ -264,13 +269,14 @@ const getScreenshotGallery = (req, res) => {
              FROM screenshots s
              JOIN metadata m ON s.hash = m.hash
              JOIN files f ON f.hash = m.hash
+             WHERE 1 = 1${where.sql}
              GROUP BY s.id
              ORDER BY ${orderBy}
              LIMIT ? OFFSET ?
          `).all(...queryParams);
 
         res.json({
-            screenshots: rows,
+            screenshots: shotTags.withTags(rows),
             total
         });
     } catch (err) {

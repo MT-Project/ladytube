@@ -625,6 +625,12 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     background: var(--accent, #007acc); color: #fff; font-size: 13px; font-weight: bold;
     display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.4);
 }
+/* スクリーンショットのタグ (v3.18.0): 動画ページ・スクリーンショット一覧のカード左下の小さなラベル (先頭のタグ +残りの数。全部は title) */
+.wlext-shot-tags {
+    position: absolute; left: 4px; bottom: 4px; z-index: 2;
+    max-width: calc(100% - 56px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: var(--accent, #007acc); color: #fff; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 2px;
+}
 .wlext-ss-pick-msg { grid-column: 1 / -1; color: var(--text-secondary, #888); font-size: 0.85rem; padding: 1.2rem 0.2rem; text-align: center; }
 
 /* ---- 設定ページ用 拡張セクション ---- */

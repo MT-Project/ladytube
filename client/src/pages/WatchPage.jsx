@@ -11,7 +11,8 @@ import { ExtRating, ExtMetaBlock, ExtFileInfo, ExtSummary, ExtWatchFabs, ExtTitl
 import { ExtPickWord } from '../components/ExtSearchWords';
 import LoadingDots from '../components/LoadingDots';
 import { useUI } from '../contexts/UIContext';
-import { ChevronLeft, Play, Image, Trash2, X, LayoutGrid } from 'lucide-react';
+import { ChevronLeft, Play, Image, Trash2, X, LayoutGrid, Tag } from 'lucide-react';
+import { editShotTags } from '../utils/screenshotTags';
 
 // LadyTube: 長さ・サイズ・日時・場所は ExtFileInfo (ExtWatchMeta.jsx) が出す (v3.13.0)
 import { formatDuration, formatDate, videoName, formatYmd, formatYmAgo } from '../utils/formatters';
@@ -921,6 +922,13 @@ export default function WatchPage() {
             case 'thumbnail':
                 handleSetThumbnail(selectedScreenshot);
                 break;
+            case 'tags':
+                // LadyTube: スクリーンショットのタグ (v3.18.0)。その動画のタグを先に出す
+                editShotTags(selectedScreenshot, {
+                    videoTags: video && video.tags ? video.tags.split('\n').filter(t => t.trim()) : [],
+                    onSaved: (shotId, tags) => setScreenshots(prev => prev.map(s => (s.id === shotId ? { ...s, tags } : s))),
+                });
+                break;
             case 'delete':
                 handleDeleteScreenshot(selectedScreenshot);
                 break;
@@ -1014,6 +1022,9 @@ export default function WatchPage() {
                             </button>
                             <button onClick={() => handleMenuAction('thumbnail')} className={styles.menuButton}>
                                 <Image size={20} /> この画像をサムネイルにする
+                            </button>
+                            <button onClick={() => handleMenuAction('tags')} className={styles.menuButton}>
+                                <Tag size={20} /> タグ{selectedScreenshot.tags && selectedScreenshot.tags.length > 0 ? '（' + selectedScreenshot.tags.join('、') + '）' : ''}
                             </button>
                             <button onClick={() => handleMenuAction('delete')} className={styles.deleteButton}>
                                 <Trash2 size={20} /> 削除
@@ -1207,6 +1218,12 @@ export default function WatchPage() {
                                     <div className={styles.screenshotTimestamp}>
                                         {formatDuration(shot.timestamp)}
                                     </div>
+                                    {/* LadyTube: スクリーンショットのタグ (v3.18.0)。先頭のタグ +残りの数。全部は title */}
+                                    {shot.tags && shot.tags.length > 0 && (
+                                        <div className="wlext-shot-tags" title={shot.tags.join('、')}>
+                                            {shot.tags[0] + (shot.tags.length > 1 ? ' +' + (shot.tags.length - 1) : '')}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         )) : (

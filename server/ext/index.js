@@ -14,6 +14,7 @@ const meta = require('./routes/meta');
 const search = require('./routes/search');
 const tags = require('./routes/tags');
 const screenshots = require('./routes/screenshots');
+const screenshottags = require('./routes/screenshottags');
 const related = require('./routes/related');
 const performers = require('./routes/performers');
 const tagrules = require('./routes/tagrules');
@@ -239,6 +240,9 @@ module.exports = function setupExt(app) {
 
     // -- スクリーンショット枚数
     app.get('/ext/api/screenshots/counts', screenshots.counts);
+    // -- スクリーンショットのタグ (v3.18.0)
+    app.post('/ext/api/screenshots/tags', screenshottags.update);
+    app.get('/ext/api/screenshots/tag-counts', screenshottags.counts);
 
     // -- 関連動画 (拡張メタデータ類似・事前計算)
     app.get('/ext/api/video/:id/related', related.getForVideo);
