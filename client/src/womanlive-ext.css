@@ -633,6 +633,12 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 }
 /* タグ画像の候補: 上の説明と、そのタグを付けたスクリーンショットの印 */
 .wlext-shot-pickinfo { color: var(--text-secondary, #888); font-size: 0.78rem; line-height: 1.5; margin-bottom: 0.6rem; }
+/* 自動作成のスクリーンショットの印 (v3.19.0): カードの右上 (左上は選択のバッジ、左下はタグ、右下は時刻) */
+.wlext-shot-auto {
+    position: absolute; right: 4px; top: 4px; z-index: 2; pointer-events: none;
+    background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 2px;
+}
+.wlext-autoshot-btn { margin-left: 0.8rem; padding: 0.15rem 0.7rem; font-size: 0.8rem; }
 .wlext-shot-pickmark {
     position: absolute; left: 4px; top: 4px; z-index: 2; pointer-events: none;
     background: var(--accent, #007acc); color: #fff; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 2px;

@@ -52,4 +52,10 @@ export const extApi = {
     // スクリーンショットのタグ (v3.18.0)。mode は 'set' | 'add' | 'remove'
     setScreenshotTags: (ids, tags, mode) => extSend('POST', '/ext/api/screenshots/tags', { ids, tags, mode }),
     screenshotTagCounts: () => extGet('/ext/api/screenshots/tag-counts'),
+    // スクリーンショットの自動作成 (v3.19.0)。ジョブは1つで、状況は終わったあとも次に始めるまで読める
+    startAutoShots: (ids, count) => extSend('POST', '/ext/api/screenshots/auto', { ids, count }),
+    autoShotStatus: () => extGet('/ext/api/screenshots/auto/status'),
+    cancelAutoShots: () => extSend('POST', '/ext/api/screenshots/auto/cancel', {}),
+    autoShotCounts: () => extGet('/ext/api/screenshots/auto-counts'),
+    removeAutoShots: () => extSend('POST', '/ext/api/screenshots/auto/remove', {}),
 };

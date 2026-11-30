@@ -15,6 +15,7 @@ const search = require('./routes/search');
 const tags = require('./routes/tags');
 const screenshots = require('./routes/screenshots');
 const screenshottags = require('./routes/screenshottags');
+const autoshots = require('./routes/autoshots');
 const related = require('./routes/related');
 const performers = require('./routes/performers');
 const tagrules = require('./routes/tagrules');
@@ -243,6 +244,12 @@ module.exports = function setupExt(app) {
     // -- スクリーンショットのタグ (v3.18.0)
     app.post('/ext/api/screenshots/tags', screenshottags.update);
     app.get('/ext/api/screenshots/tag-counts', screenshottags.counts);
+    // スクリーンショットの自動作成 (v3.19.0)
+    app.post('/ext/api/screenshots/auto', autoshots.start);
+    app.get('/ext/api/screenshots/auto/status', autoshots.status);
+    app.post('/ext/api/screenshots/auto/cancel', autoshots.cancel);
+    app.get('/ext/api/screenshots/auto-counts', autoshots.counts);
+    app.post('/ext/api/screenshots/auto/remove', pcOnly('自動作成したスクリーンショットの削除'), autoshots.removeAll);
 
     // -- 関連動画 (拡張メタデータ類似・事前計算)
     app.get('/ext/api/video/:id/related', related.getForVideo);

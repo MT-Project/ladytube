@@ -61,6 +61,11 @@ function initSchema() {
         );
         CREATE INDEX IF NOT EXISTS idx_ext_screenshot_tags_tag ON ext_screenshot_tags(tag);
 
+        -- 自動作成したスクリーンショットの印 (v3.19.0。手動で撮ったものと区別する。本体の screenshots の列は増やさない。ON DELETE CASCADE)
+        CREATE TABLE IF NOT EXISTS ext_screenshot_auto (
+            screenshot_id INTEGER PRIMARY KEY REFERENCES screenshots(id) ON DELETE CASCADE
+        );
+
         -- ブックマーク フォルダ
         CREATE TABLE IF NOT EXISTS ext_bookmark_folders (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,

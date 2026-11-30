@@ -13,6 +13,7 @@ import LoadingDots from '../components/LoadingDots';
 import { useUI } from '../contexts/UIContext';
 import { ChevronLeft, Play, Image, Trash2, X, LayoutGrid, Tag } from 'lucide-react';
 import { editShotTags } from '../utils/screenshotTags';
+import { openAutoShots } from '../utils/autoShots';
 
 // LadyTube: 長さ・サイズ・日時・場所は ExtFileInfo (ExtWatchMeta.jsx) が出す (v3.13.0)
 import { formatDuration, formatDate, videoName, formatYmd, formatYmAgo } from '../utils/formatters';
@@ -1218,6 +1219,8 @@ export default function WatchPage() {
                                     <div className={styles.screenshotTimestamp}>
                                         {formatDuration(shot.timestamp)}
                                     </div>
+                                    {/* LadyTube: 自動作成の印 (v3.19.0。右上) */}
+                                    {shot.auto && <div className="wlext-shot-auto" title="自動で作成したスクリーンショット">自動</div>}
                                     {/* LadyTube: スクリーンショットのタグ (v3.18.0)。先頭のタグ +残りの数。全部は title */}
                                     {shot.tags && shot.tags.length > 0 && (
                                         <div className="wlext-shot-tags" title={shot.tags.join('、')}>
@@ -1227,7 +1230,12 @@ export default function WatchPage() {
                                 </div>
                             </div>
                         )) : (
-                            <div className={styles.noScreenshots} data-wlext-std="no-screenshots">スクリーンショットはありません</div>
+                            <div className={styles.noScreenshots} data-wlext-std="no-screenshots">
+                                スクリーンショットはありません
+                                {/* LadyTube: スクリーンショットの自動作成 (v3.19.0)。10秒以下の動画には作らない (サーバーと同じ) */}
+                                {video.duration > 10 && <button className="wlext-btn wlext-autoshot-btn" title="先頭と末尾を除いた区間から、等間隔に自動で撮ります"
+                                    onClick={() => openAutoShots([video.id], () => api.getScreenshots(video.id).then(setScreenshots, () => { /* 読み直せなければ、再読み込みで出る */ }))}>自動で作成</button>}
+                            </div>
                         )}
                     </div>
                     {screenshots.length > 0 && <ScreenshotSizeSlider /> /* LadyTube: 表示サイズ */}

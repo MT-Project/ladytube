@@ -161,8 +161,8 @@ const getScreenshots = (req, res) => {
         if (!video) return res.status(404).json({ error: 'Video not found' });
 
         const shots = db.prepare('SELECT id, timestamp, created_at FROM screenshots WHERE hash = ? ORDER BY timestamp ASC').all(video.hash);
-        // LadyTube: スクリーンショットのタグ (v3.18.0。server/ext/routes/screenshottags.js)
-        res.json(require('./ext/routes/screenshottags').withTags(shots));
+        // LadyTube: スクリーンショットのタグ (v3.18.0。server/ext/routes/screenshottags.js) と、自動作成の印 (v3.19.0。routes/autoshots.js)
+        res.json(require('./ext/routes/autoshots').withAuto(require('./ext/routes/screenshottags').withTags(shots)));
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -238,7 +238,7 @@ const getScreenshotGallery = (req, res) => {
 
     try {
         let orderBy = 's.created_at DESC';
-        // LadyTube: タグの絞り込み (tag / untagged=1。v3.18.0。server/ext/routes/screenshottags.js)
+        // LadyTube: タグの絞り込み (tag / untagged=1。v3.18.0。server/ext/routes/screenshottags.js)と、自動作成か手動か (auto=1|0。v3.19.0)
         const shotTags = require('./ext/routes/screenshottags');
         const where = shotTags.galleryWhere(req.query);
         const queryParams = [...where.params];
@@ -276,7 +276,7 @@ const getScreenshotGallery = (req, res) => {
          `).all(...queryParams);
 
         res.json({
-            screenshots: shotTags.withTags(rows),
+            screenshots: require('./ext/routes/autoshots').withAuto(shotTags.withTags(rows)),
             total
         });
     } catch (err) {

@@ -32,13 +32,19 @@ exports.withTags = (rows) => {
     return rows;
 };
 
-// スクショ一覧 (本体の /api/screenshots/gallery) の絞り込み。tag = そのタグを付けたスクショだけ、untagged=1 = タグの無いスクショだけ。
+// スクショ一覧 (本体の /api/screenshots/gallery) の絞り込み。足し合わせる (tag と auto は同時に使える)。
+//   tag = そのタグを付けたスクショだけ、untagged=1 = タグの無いスクショだけ
+//   auto=1 = 自動作成のスクショだけ、auto=0 = 手動で撮ったスクショだけ (v3.19.0。表は routes/autoshots.js)
 // 返すのは WHERE の後ろに足す文 (s = screenshots) とその値
 exports.galleryWhere = (query) => {
+    let sql = '';
+    const params = [];
     const tag = String(query.tag || '').trim();
-    if (tag) return { sql: ' AND EXISTS (SELECT 1 FROM ext_screenshot_tags t WHERE t.screenshot_id = s.id AND t.tag = ?)', params: [tag] };
-    if (query.untagged === '1') return { sql: ' AND NOT EXISTS (SELECT 1 FROM ext_screenshot_tags t WHERE t.screenshot_id = s.id)', params: [] };
-    return { sql: '', params: [] };
+    if (tag) { sql += ' AND EXISTS (SELECT 1 FROM ext_screenshot_tags t WHERE t.screenshot_id = s.id AND t.tag = ?)'; params.push(tag); }
+    else if (query.untagged === '1') sql += ' AND NOT EXISTS (SELECT 1 FROM ext_screenshot_tags t WHERE t.screenshot_id = s.id)';
+    if (query.auto === '1') sql += ' AND EXISTS (SELECT 1 FROM ext_screenshot_auto a WHERE a.screenshot_id = s.id)';
+    else if (query.auto === '0') sql += ' AND NOT EXISTS (SELECT 1 FROM ext_screenshot_auto a WHERE a.screenshot_id = s.id)';
+    return { sql, params };
 };
 
 // POST /ext/api/screenshots/tags  { ids, tags, mode }

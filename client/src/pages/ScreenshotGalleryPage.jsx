@@ -7,6 +7,10 @@ import { api } from '../services/api';
 import { extApi } from '../services/extApi';
 import ExtSelectionFabs from '../components/ExtSelection';
 import { openShotBulkMenu } from '../utils/screenshotTags';
+import { openExtDialog } from '../utils/extDialog';
+import { ExtConfirm } from '../components/ExtDialog';
+import { isLocalPC } from '../utils/library';
+import { toast } from '../utils/toast';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Linaria styles
@@ -183,6 +187,8 @@ export default function ScreenshotGalleryPage() {
     const seed = searchParams.get('seed') || '';
     // LadyTube: スクリーンショットのタグ (v3.18.0)。tag = タグ名での絞り込み、'#none' = タグの無いスクリーンショット (# 始まりはタグ名にならない)
     const tagParam = searchParams.get('tag') || '';
+    // LadyTube: 自動作成か手動か (v3.19.0)。'1' = 自動作成のスクリーンショットだけ、'0' = 手動で撮ったものだけ
+    const autoParam = searchParams.get('auto') === '1' ? '1' : searchParams.get('auto') === '0' ? '0' : '';
 
     const allowedPerPages = [40, 60, 100];
     const perPageParam = parseInt(searchParams.get('perPage'), 10);
@@ -195,6 +201,7 @@ export default function ScreenshotGalleryPage() {
     const [totalCount, setTotalCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const [tagCounts, setTagCounts] = useState(null);   // { tags: [{ tag, count }], total, untagged } (絞り込みの選択肢)
+    const [autoCounts, setAutoCounts] = useState(null);   // { auto, manual, running } (自動／手動の絞り込みの選択肢。v3.19.0)
     const [selMode, setSelMode] = useState(false);
     const [selected, setSelected] = useState(() => new Map());   // 選んだスクリーンショット (id -> 行)
 
@@ -250,6 +257,7 @@ export default function ScreenshotGalleryPage() {
             }
             if (tagParam === '#none') params.untagged = '1';
             else if (tagParam) params.tag = tagParam;
+            if (autoParam) params.auto = autoParam;
 
             const data = await api.getScreenshotGallery(params);
             const items = data.screenshots || (Array.isArray(data) ? data : []);
@@ -275,9 +283,12 @@ export default function ScreenshotGalleryPage() {
 
     useEffect(() => {
         fetchScreenshots();
-    }, [currentPage, sort, seed, itemsPerPage, tagParam]);
+    }, [currentPage, sort, seed, itemsPerPage, tagParam, autoParam]);
 
-    const loadTagCounts = () => { extApi.screenshotTagCounts().then(setTagCounts, () => { /* 読めなければ絞り込みの選択肢が出ないだけ */ }); };
+    const loadTagCounts = () => {
+        extApi.screenshotTagCounts().then(setTagCounts, () => { /* 読めなければ絞り込みの選択肢が出ないだけ */ });
+        extApi.autoShotCounts().then(setAutoCounts, () => { /* 同上 */ });
+    };
     useEffect(() => { loadTagCounts(); }, []);
 
     const updateParams = (updates, scrollToTop = false) => {
@@ -318,6 +329,22 @@ export default function ScreenshotGalleryPage() {
     };
 
     const handleTagChange = (v) => updateParams({ tag: v || null, page: '1' }, true);
+    const handleAutoChange = (v) => updateParams({ auto: v || null, page: '1' }, true);
+
+    // 自動作成したスクリーンショットをすべて消す (サーバーを動かしている PC からだけ。手動で撮ったものは消えない)
+    const removeAuto = () => openExtDialog(ExtConfirm, {
+        title: '自動作成したスクリーンショットの削除',
+        body: <div style={{ fontSize: '0.85rem', lineHeight: 1.7 }}>自動で作成したスクリーンショット {autoCounts ? autoCounts.auto + '枚' : ''}をすべて削除します（付けたタグも消えます）。手動で撮ったスクリーンショットは消えません。元に戻せません。</div>,
+        saveLabel: '削除する', danger: true,
+        onSave: async (close) => {
+            try {
+                const r = await extApi.removeAutoShots();
+                toast(r.deleted + '枚を削除しました', 'success');
+                close();
+                if (autoParam === '1') updateParams({ auto: null, page: '1' }); else afterBulk();
+            } catch (e) { toast('削除に失敗: ' + e.message, 'error'); }
+        },
+    });
 
     // 一括操作のあと: 選択を解除して、一覧と絞り込みの枚数を読み直す
     const afterBulk = () => { setSelected(new Map()); fetchScreenshots(); loadTagCounts(); };
@@ -346,6 +373,14 @@ export default function ScreenshotGalleryPage() {
                         <span>のスクリーンショット</span>
                     </h1>
                     <div className={styles.headerControls}>
+                        {/* LadyTube: 自動作成か手動か (自動作成が1枚も無いライブラリでは出さない。v3.19.0) */}
+                        {autoCounts && (autoCounts.auto > 0 || autoParam) && (
+                            <select className={styles.tagSelect} value={autoParam} onChange={(e) => handleAutoChange(e.target.value)} title="自動作成か手動かで絞り込み">
+                                <option value="">種類: すべて</option>
+                                <option value="0">{'手動 (' + autoCounts.manual + ')'}</option>
+                                <option value="1">{'自動作成 (' + autoCounts.auto + ')'}</option>
+                            </select>
+                        )}
                         <select className={styles.tagSelect} value={tagParam} onChange={(e) => handleTagChange(e.target.value)} title="タグで絞り込み">
                             <option value="">タグ: すべて</option>
                             {tagCounts && <option value="#none">{'タグなし (' + tagCounts.untagged + ')'}</option>}
@@ -377,6 +412,11 @@ export default function ScreenshotGalleryPage() {
                                 </div>
                             ))}
                         </div>
+                        {/* LadyTube: 自動作成したスクリーンショットをすべて削除 (この PC からだけ。v3.19.0) */}
+                        {isLocalPC && autoCounts && autoCounts.auto > 0 && (
+                            <div className={`${styles.sortButtonBase} ${styles.sortButtonInactive}`} onClick={removeAuto}
+                                title="自動作成したスクリーンショットをすべて削除します（手動で撮ったものは消えません）">自動作成分を削除</div>
+                        )}
                     </div>
                 </div>
 
@@ -408,6 +448,7 @@ export default function ScreenshotGalleryPage() {
                                     No Image
                                 </div>
                             )}
+                            {shot.auto && <div className="wlext-shot-auto" title="自動で作成したスクリーンショット">自動</div>}
                             {shot.tags && shot.tags.length > 0 && (
                                 <div className="wlext-shot-tags" title={shot.tags.join('、')}>
                                     {shot.tags[0] + (shot.tags.length > 1 ? ' +' + (shot.tags.length - 1) : '')}
