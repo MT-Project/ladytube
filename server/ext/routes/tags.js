@@ -143,50 +143,35 @@ exports.deleteThumb = (req, res) => {
     }
 };
 
-// 指定タグが付いた動画の hash 一覧を集める (タグ名は大文字小文字を区別しない)
-function hashesForTag(name) {
-    const key = name.toLowerCase();
-    const rows = db.prepare(`
-        SELECT f.hash AS hash, m.tags AS tags
-        FROM files f
-        JOIN metadata m ON m.hash = f.hash
-        WHERE m.tags IS NOT NULL AND m.tags != ''
-    `).all();
-    const hashes = [];
-    const seen = new Set();
-    for (const r of rows) {
-        if (seen.has(r.hash)) continue;
-        if (splitList(r.tags).some(t => t.toLowerCase() === key)) { hashes.push(r.hash); seen.add(r.hash); }
-    }
-    return hashes;
-}
-
-// GET /ext/api/tag/screenshots?name=...&limit=9
-// 当該タグが付いた動画のスクリーンショットからランダムに最大 limit 枚返す。
+// GET /ext/api/tag/screenshots?name=...&limit=24&offset=0&seed=0
+// タグ画像の候補。そのタグを付けたスクリーンショット (tagged = 1) を先に、続けてそのタグが付いた動画のスクリーンショット。
+// 各グループの中は seed でばらつかせる (「他の画像へ更新」で seed を変える。同じ seed なら offset で続きが取れる)。
+// 返すのは { total, tagged, shots: [{ id, timestamp, video_id, tagged }] }。tagged はタグを付けたスクショの枚数。
 exports.screenshots = (req, res) => {
     try {
         const name = (req.query.name || '').trim();
         if (!name) return res.status(400).json({ error: 'name required' });
-        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 9, 1), 30);
-
-        let hashes = hashesForTag(name);
-        if (!hashes.length) return res.json([]);
-        // SQLite のプレースホルダ上限を超えないようにランダムサンプリング
-        if (hashes.length > 800) {
-            for (let i = hashes.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[hashes[i], hashes[j]] = [hashes[j], hashes[i]]; }
-            hashes = hashes.slice(0, 800);
-        }
-        const ph = hashes.map(() => '?').join(',');
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 24, 1), 60);
+        const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+        const seed = parseInt(req.query.seed, 10) || 0;
+        // 動画のタグは前後を改行で囲んだ形式 (大文字小文字は区別しない。LIKE にしないので % や _ を含む名前でも正しく引ける)
+        const p = { name, vtag: '\n' + name + '\n' };
+        const own = 'EXISTS (SELECT 1 FROM ext_screenshot_tags t WHERE t.screenshot_id = s.id AND t.tag = @name)';
+        const from = `FROM screenshots s JOIN metadata m ON m.hash = s.hash JOIN files f ON f.hash = s.hash
+            WHERE ${own} OR instr(lower(m.tags), lower(@vtag)) > 0`;
         const shots = db.prepare(`
-            SELECT s.id, s.timestamp, MIN(f.id) AS video_id
-            FROM screenshots s
-            JOIN files f ON f.hash = s.hash
-            WHERE s.hash IN (${ph})
+            SELECT s.id, s.timestamp, MIN(f.id) AS video_id, ${own} AS tagged
+            ${from}
             GROUP BY s.id
-            ORDER BY RANDOM()
-            LIMIT ?
-        `).all(...hashes, limit);
-        res.json(shots);
+            ORDER BY tagged DESC, seeded_random(@seed, s.id)
+            LIMIT @limit OFFSET @offset
+        `).all({ ...p, seed, limit, offset });
+        const total = db.prepare(`SELECT COUNT(DISTINCT s.id) AS n ${from}`).get(p).n;
+        const tagged = db.prepare(`
+            SELECT COUNT(DISTINCT t.screenshot_id) AS n FROM ext_screenshot_tags t
+            JOIN screenshots s ON s.id = t.screenshot_id JOIN files f ON f.hash = s.hash WHERE t.tag = ?
+        `).get(name).n;
+        res.json({ total, tagged, shots });
     } catch (e) {
         console.error('[ext tag screenshots]', e);
         res.status(500).json({ error: e.message });

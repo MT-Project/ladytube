@@ -39,7 +39,8 @@ export const extApi = {
     tagThumbUrl: (name, bust) => '/ext/api/tag/thumb?name=' + q(name) + (bust ? '&t=' + bust : ''),
     setTagThumb: (name, dataUrl) => extSend('POST', '/ext/api/tag/thumb', { name, image: dataUrl }),
     deleteTagThumb: (name) => extSend('DELETE', '/ext/api/tag/thumb?name=' + q(name)),
-    tagScreenshots: (name, limit) => extGet('/ext/api/tag/screenshots?name=' + q(name) + (limit ? '&limit=' + limit : '')),
+    // タグ画像の候補 { total, tagged, shots }。タグを付けたスクショが先。seed が同じなら offset で続きが取れる (v3.18.0)
+    tagScreenshots: (name, { limit = 24, offset = 0, seed = 0 } = {}) => extGet('/ext/api/tag/screenshots?name=' + q(name) + '&limit=' + limit + '&offset=' + offset + '&seed=' + seed),
     setTagThumbFromScreenshot: (name, screenshotId) => extSend('POST', '/ext/api/tag/thumb/from-screenshot', { name, screenshotId }),
     // ブックマーク
     bmFolders: () => extGet('/ext/api/bookmark/folders'),

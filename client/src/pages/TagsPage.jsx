@@ -67,25 +67,37 @@ function pickAndCrop(name, onChanged) {
     document.body.appendChild(input); input.click(); setTimeout(() => input.remove(), 1000);
 }
 
-// サムネイルの編集: そのタグの動画のスクリーンショット (9枚) から選ぶ。下に 既定に戻す / 決定 / 他の画像へ更新 / ローカルから選択
+// サムネイルの編集: そのタグのスクリーンショットから選ぶ (24枚ずつ。そのタグを付けたスクリーンショットが先、続けてそのタグが付いた動画のスクリーンショット)。
+// 下に 既定に戻す / 決定 / 他の画像へ更新 / ローカルから選択。スクリーンショットのタグは動画ページやスクリーンショット一覧で付ける (v3.18.0)
+const PICK_PAGE = 24;
+const newSeed = () => Math.floor(Math.random() * 1000000);
 function ThumbEditor({ tag, onClose, onChanged }) {
-    const [shots, setShots] = useState(null);   // null = 読み込み中 / { error } / 配列
-    const [round, setRound] = useState(0);      // 「他の画像へ更新」で増やす
+    const [data, setData] = useState(null);     // null = 読み込み中 / { error } / { shots, total, tagged }
+    const [seed, setSeed] = useState(newSeed);   // 「他の画像へ更新」で変える。同じ seed の間は続き (さらに表示) が同じ並びで取れる
     const [picked, setPicked] = useState(null);
     const [busy, setBusy] = useState(false);
+    const [moreBusy, setMoreBusy] = useState(false);
 
     useEffect(() => {
         let alive = true;
-        extApi.tagScreenshots(tag.name, 9).then(s => { if (alive) setShots(s); }, e => { if (alive) setShots({ error: e.message }); });
+        extApi.tagScreenshots(tag.name, { limit: PICK_PAGE, seed }).then(d => { if (alive) setData(d); }, e => { if (alive) setData({ error: e.message }); });
         return () => { alive = false; };
-    }, [tag.name, round]);
+    }, [tag.name, seed]);
     useEffect(() => {
         const onKey = (e) => { if (e.key === 'Escape') onClose(); };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
     }, [onClose]);
 
-    const reload = () => { setShots(null); setPicked(null); setRound(n => n + 1); };
+    const reload = () => { setData(null); setPicked(null); setSeed(newSeed()); };
+    const more = async () => {
+        setMoreBusy(true);
+        try {
+            const d = await extApi.tagScreenshots(tag.name, { limit: PICK_PAGE, offset: data.shots.length, seed });
+            setData(prev => ({ ...d, shots: [...prev.shots, ...d.shots] }));
+        } catch (e) { toast('読み込みに失敗: ' + e.message, 'error'); }
+        setMoreBusy(false);
+    };
     const decide = async () => {
         if (picked == null) return;
         setBusy(true);
@@ -102,6 +114,7 @@ function ThumbEditor({ tag, onClose, onChanged }) {
         catch (e) { toast('リセットに失敗: ' + e.message, 'error'); }
     };
     const msg = (text) => <div className="wlext-ss-pick-msg">{text}</div>;
+    const shots = data && data.shots;
     const empty = Array.isArray(shots) && !shots.length;
 
     return createPortal(
@@ -109,16 +122,25 @@ function ThumbEditor({ tag, onClose, onChanged }) {
             <div className="wlext-dialog">
                 <div className="wlext-dialog-header"><span>{'サムネイルを編集 — ' + tag.name}</span><span className="wlext-close-x" onClick={onClose}>✕</span></div>
                 <div className="wlext-dialog-body">
+                    {shots && !empty && (
+                        <div className="wlext-shot-pickinfo">{'タグを付けたスクリーンショット ' + data.tagged + '枚 / 動画のタグ由来 ' + (data.total - data.tagged) + '枚（タグを付けたものが先に並びます）'}</div>
+                    )}
                     <div className="wlext-ss-grid wlext-ss-pick-grid">
-                        {shots == null ? msg('読み込み中...')
-                            : shots.error ? msg('読み込みに失敗しました: ' + shots.error)
+                        {data == null ? msg('読み込み中...')
+                            : data.error ? msg('読み込みに失敗しました: ' + data.error)
                                 : empty ? msg('このタグの動画にスクリーンショットがありません。「ローカルから選択」で画像を登録できます。')
                                     : shots.map(s => (
                                         <div key={s.id} className={'wlext-ss-card wlext-ss-pick-card' + (picked === s.id ? ' wlext-ss-sel' : '')} onClick={() => setPicked(s.id)}>
                                             <img src={'/api/screenshot/' + s.id + '/image'} loading="lazy" />
+                                            {s.tagged ? <div className="wlext-shot-pickmark">タグ付き</div> : null}
                                         </div>
                                     ))}
                     </div>
+                    {shots && shots.length < data.total && (
+                        <div style={{ textAlign: 'center', marginTop: '0.7rem' }}>
+                            <button className="wlext-btn" disabled={moreBusy} onClick={more}>{'さらに表示（残り ' + (data.total - shots.length) + '枚）'}</button>
+                        </div>
+                    )}
                 </div>
                 <div className="wlext-dialog-footer">
                     {tag.hasThumb && <button className="wlext-btn" style={{ marginRight: 'auto' }} onClick={reset}>既定に戻す</button>}
