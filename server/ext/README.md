@@ -66,6 +66,7 @@ LadyTube のうち、派生元の WomanLive に足した機能の詳細です。
   - プレイヤーのキー操作：F・M・J/K/L・0〜9・`<` `>`
   - スクリーンショット関連（枚数表示・ソート・表示サイズ変更）：シークバーの印と `Shift+←` / `Shift+→` での移動も
   - スクリーンショットのタグ：スクリーンショット1枚ずつのタグ。スクリーンショット一覧での絞り込みと一括の付け外し、タグ一覧のタグ画像の選択に使う
+  - スクリーンショットの自動作成：スクリーンショットの無い動画に、先頭と末尾を除いた区間から等間隔で作る。動画ページのボタンと、検索結果からの一括。「自動」の印と、一覧での絞り込み・まとめて削除
   - 次のパートの自動再生：最後まで見ると、5秒数えて次のパートを開く（設定で切れる）
   - 連続再生：検索結果から開いた動画が終わると、5秒数えて検索結果の次の動画を開く（操作バーとプレイヤー設定で切り替える）
   - ピクチャーインピクチャーとメディアキー：小窓のボタンと、メディアキーの前へ・次へで前後のパートへ
@@ -768,6 +769,28 @@ API ID とアフィリエイトID は DMM 商品検索と同じ設定を使い�
 - 実装: `server/ext/routes/screenshottags.js`、画面は `client/src/utils/screenshotTags.js`(ダイアログを開く)・`components/ExtShotTags.jsx`(一括操作のメニューと「外す」の画面)・
   `pages/ScreenshotGalleryPage.jsx`・`WatchPage.jsx`・`TagsPage.jsx`(`ThumbEditor`)。
 
+## スクリーンショットの自動作成
+スクリーンショットの無い動画に、ffmpeg で自動でスクリーンショットを作ります(v3.19.0)。スキャンのときには作らず、ユーザーが始めたときだけ動きます。
+- **撮る位置**: 動画の先頭と末尾の 5% を除いた区間を N 等分し、それぞれの真ん中を撮ります(`shottimes.js`)。N は 4〜30(既定 12)。
+  画像は手動と同じ `mediaService.captureFrame`(高さ 360px・webp)で、1枚が約 16KB です。
+- **対象**: スクリーンショットが 0 枚の動画だけ。10秒以下と、長さの分からない動画は飛ばします(結果に内訳を出します)。同じ hash の動画は1本として数えます。
+- **始める**: 動画ページのスクリーンショット欄が空のときの「自動で作成」(10秒を超える動画だけ)、検索結果の一括操作と「⋮」の「スクリーンショットを自動作成」。
+  ダイアログで枚数を決めます(`localStorage` の `wlext_autoshot_count`。管理画面の項目にはしていません)。LAN の端末からも始められます。
+- **ジョブ**: サーバー全体で1つ(動いている間にもう一度始めると 409)。動画を1本ずつ、1枚ずつ撮り、1本分を1つのトランザクションで入れます。
+  ダイアログを閉じても続き、開き直すと動いているジョブの進み具合を出します。中止すると、撮っている途中の動画の分は入れません。
+  サーバーの終了やライブラリの切り替えで失うのは、途中の1本だけです。最後の結果は、次に始めるまで `status` が返します。
+- **印**: テーブル `ext_screenshot_auto(screenshot_id)`(`screenshots(id)` への外部キー、`ON DELETE CASCADE`)。本家の `screenshots` の列は増やしていません。
+  本家の `GET /api/video/:id/screenshots` とスクリーンショット一覧の API は、各スクリーンショットに `auto`(真偽)を足して返します。
+- **スクリーンショット一覧**(`/screenshots`): 「種類」の欄(すべて／手動／自動作成)で絞ります(`auto=1|0`。タグの絞り込みと同時に使えます)。自動作成のものがあるときだけ出します。
+  「自動作成分を削除」は自動作成のものだけを消します(手動のものと、動画は残ります。タグの行は外部キーで一緒に消えます)。サーバーを動かしている PC からだけ使えます(`pcOnly`)。
+- **使うときの注意**: 自動作成のスクリーンショットも、枚数・シークバーの印・`Shift+←→`・出演者ページの関連スクリーンショット・タグ画像の候補では手動と同じに数えます。
+  スクリーンショット一覧の「最近」が自動作成分で埋まるので、「種類」で手動だけに絞れるようにしてあります。
+  `auto_vacuum` が無効なので、消しても `videos.db` は縮みません。本家の「クリーンアップ」(管理画面の「クリーンアップ実行」)が走らせる VACUUM で戻ります。
+- API: `POST /ext/api/screenshots/auto`(`{ ids, count }`。動画の id の配列)、`GET /ext/api/screenshots/auto/status`、`POST /ext/api/screenshots/auto/cancel`、
+  `GET /ext/api/screenshots/auto-counts`(`{ auto, manual, running }`)、`POST /ext/api/screenshots/auto/remove`(PC からだけ。ジョブの最中は 409)。
+- 実装: `server/ext/routes/autoshots.js`・`server/ext/shottimes.js`(撮る位置。自己チェックは `node server/ext/shottimes.js`)、画面は `client/src/utils/autoShots.js`(ダイアログを開く)・
+  `components/ExtAutoShots.jsx`・`ExtVideoMenu.jsx`・`pages/WatchPage.jsx`・`ScreenshotGalleryPage.jsx`。
+
 ## 次のパートの自動再生
 動画を最後まで見ると、同じ品番の次のパート(`_2` の次は `_3`)を5秒数えてから開きます。
 - 右下に秒読みの枠を出し、「今すぐ再生」ですぐ開き、「キャンセル」で止めます。
@@ -914,6 +937,7 @@ server/ext/
   rename.js             ファイル名の変更（字幕・フォルダのカバー画像も一緒に）とルールでの変更
   filerule.mjs          ファイル名のルールから名前を作る（サーバーと本体の画面で共用）
   perfurl.mjs           出演者の関連URLと作品の URL のそろえ方と種類（サーバーと本体の画面で共用。自己チェック付き）
+  shottimes.js          スクリーンショットの自動作成で撮る位置と枚数の範囲（自己チェック付き）
   routes/               サーバー API
     library.js          ライブラリ API・書き込みガード
     cover.js            カバー画像・拡張設定
@@ -923,6 +947,7 @@ server/ext/
     tags.js             タグ集計・タグサムネイル（タグ一覧用。サムネイルの候補はタグを付けたスクリーンショットが先）
     screenshots.js      スクリーンショット枚数の集計
     screenshottags.js   スクリーンショットのタグ（付け外し・枚数・スクリーンショット一覧の絞り込み条件）
+    autoshots.js        スクリーンショットの自動作成（ジョブ・中止・「自動」の印・自動作成分の削除）
     related.js          関連動画（メタデータ類似・事前計算）
     performers.js       出演者 CRUD・画像・関連動画/SS・出演者タグプリセット
     tagrules.js         出演者タグ 自動付与ルール
@@ -941,7 +966,7 @@ server/ext/
 client/src/（追加機能の画面。v3.2.1 までは server/ext/public）
   pages/                SeriesPage・TagsPage・PerformersPage・PerformerPage・MakersPage・BookmarksPage（カレンダーは CalendarPage）
   components/Ext*.jsx   部品（カード・動画ページ・検索の絞り込み・一括操作・ダイアログ・管理画面の項目・ライブラリ ほか）
-  utils/                詳細情報（videoMeta）・スクリーンショットのタグ（screenshotTags）・動画情報の検索（metaSearch）・作品紹介の表示（richText）・検索ワード（searchWords）・連続再生の再生順（playQueue）・ライブラリと通信の印（library）・通知（toast） ほか
+  utils/                詳細情報（videoMeta）・スクリーンショットのタグ（screenshotTags）・スクリーンショットの自動作成（autoShots）・動画情報の検索（metaSearch）・作品紹介の表示（richText）・検索ワード（searchWords）・連続再生の再生順（playQueue）・ライブラリと通信の印（library）・通知（toast） ほか
   services/extApi.js    追加機能の API の呼び出し
   womanlive-ext.css     スタイル
 ```
