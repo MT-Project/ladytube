@@ -67,6 +67,7 @@ LadyTube のうち、派生元の WomanLive に足した機能の詳細です。
   - スクリーンショット関連（枚数表示・ソート・表示サイズ変更）：シークバーの印と `Shift+←` / `Shift+→` での移動も
   - スクリーンショットのタグ：スクリーンショット1枚ずつのタグ。スクリーンショット一覧での絞り込みと一括の付け外し、タグ一覧のタグ画像の選択に使う
   - スクリーンショットの自動作成：スクリーンショットの無い動画に、先頭と末尾を除いた区間から等間隔で作る。動画ページのボタンと、検索結果からの一括。「自動」の印と、一覧での絞り込み・まとめて削除
+  - スクリーンショット一覧の並び：ファイル名・表示名・メーカー・シリーズ・公開日で並べ、並びの値ごとに見出しを出す。1ページの件数は最大400
   - 次のパートの自動再生：最後まで見ると、5秒数えて次のパートを開く（設定で切れる）
   - 連続再生：検索結果から開いた動画が終わると、5秒数えて検索結果の次の動画を開く（操作バーとプレイヤー設定で切り替える）
   - ピクチャーインピクチャーとメディアキー：小窓のボタンと、メディアキーの前へ・次へで前後のパートへ
@@ -791,6 +792,22 @@ API ID とアフィリエイトID は DMM 商品検索と同じ設定を使い�
 - 実装: `server/ext/routes/autoshots.js`・`server/ext/shottimes.js`(撮る位置。自己チェックは `node server/ext/shottimes.js`)、画面は `client/src/utils/autoShots.js`(ダイアログを開く)・
   `components/ExtAutoShots.jsx`・`ExtVideoMenu.jsx`・`pages/WatchPage.jsx`・`ScreenshotGalleryPage.jsx`。
 
+## スクリーンショット一覧の並び
+スクリーンショット一覧(`/screenshots`)の並びを増やしました(v3.20.0)。本家の「最近」「ランダム」に、ファイル名・表示名・メーカー・シリーズ・公開日を足しています。
+- **キー**: URL の `sort`。`recent`(新しい順)・`recent_asc`・`name_asc|desc`・`displayname_asc|desc`・`maker_asc|desc`・`series_asc|desc`・`release_desc|asc`・`random`(`seed` を付ける)。
+  知らない値は `recent` と同じに扱います。ボタンは押すたびに向きを替えます(`ScreenshotGalleryPage.jsx` の `SORT_OPTIONS`)。
+- **並びの式**: `screenshottags.js` の `galleryOrder`。名前は検索の `SORT_MAP`(`db.js`)と同じ `ext_namekey(...)` です。
+  表示名は `COALESCE(NULLIF(e.display_name,''), f.filename)`(LadyTube の表示動画名。本家の `metadata.display_name` は使いません)。
+  メーカーとシリーズは `ext_namekey` のあとに元の値でも並べます(綴りの違う同じ名前が、動画名の順に混ざって見出しが行き来しないように)。
+- **空の値**: メーカー・シリーズ・公開日が空(空白と改行だけも空。検索の `none` と同じ見方)の動画は、向きに関わらず最後に置きます。
+- **全順序**: 向きが変えるのは第1キーだけです。そのあとは「動画の表示名 → 動画(`files.id`) → 動画の中の時刻 → スクリーンショットの id」で固定し、
+  `LIMIT/OFFSET` でページを分けても重複や抜けが出ません(「最近」も最後に id を足してあり、今の並びは変わりません)。
+- **見出し**: 名前・メーカー・シリーズ・公開日の並びのとき、値が変わるところに全幅の見出しを出します(`headOf`)。名前の並びは動画ごと(同じ名前の別の動画は別の見出し)。
+  見出しは一覧を取ったときの並びで決めるので、並びを替えた直後に前の一覧へ付くことはありません。ページをまたぐ値は、次のページの先頭にも出します。
+  一覧の API は各行に `ext_display_name`・`ext_maker`・`ext_series`・`ext_release_date` を足して返し、カードの `title` も `ext_display_name` を使います。
+- **1ページの件数**: 40・60・100・200・400(`perPage`。サーバーに上限はなく、画面の選択肢だけで決まります)。
+- 実装: `server/routes.js` の `getScreenshotGallery`(`ext_video_meta` を左結合)と `server/ext/routes/screenshottags.js` の `galleryOrder`、画面は `client/src/pages/ScreenshotGalleryPage.jsx`。
+
 ## 次のパートの自動再生
 動画を最後まで見ると、同じ品番の次のパート(`_2` の次は `_3`)を5秒数えてから開きます。
 - 右下に秒読みの枠を出し、「今すぐ再生」ですぐ開き、「キャンセル」で止めます。
@@ -946,7 +963,7 @@ server/ext/
     fullsearch.js       キーワード検索の条件（本家互換。表示動画名も照合）
     tags.js             タグ集計・タグサムネイル（タグ一覧用。サムネイルの候補はタグを付けたスクリーンショットが先）
     screenshots.js      スクリーンショット枚数の集計
-    screenshottags.js   スクリーンショットのタグ（付け外し・枚数・スクリーンショット一覧の絞り込み条件）
+    screenshottags.js   スクリーンショットのタグ（付け外し・枚数・スクリーンショット一覧の絞り込み条件と並び）
     autoshots.js        スクリーンショットの自動作成（ジョブ・中止・「自動」の印・自動作成分の削除）
     related.js          関連動画（メタデータ類似・事前計算）
     performers.js       出演者 CRUD・画像・関連動画/SS・出演者タグプリセット
