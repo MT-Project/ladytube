@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { css } from '@linaria/core';
 import Navbar from '../components/Navbar';
@@ -96,6 +96,7 @@ const styles = {
     `,
     sortContainer: css`
         display: flex;
+        flex-wrap: wrap;
         gap: 0.5rem;
         font-size: 0.875rem;
     `,
@@ -121,6 +122,20 @@ const styles = {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
         gap: 14px;
+    `,
+    // LadyTube: 並びの値 (メーカー・シリーズ・動画名・公開日) が変わるところの見出し (v3.20.0)
+    groupHead: css`
+        grid-column: 1 / -1;
+        margin-top: 0.75rem;
+        padding: 0 0.1rem 0.3rem;
+        border-bottom: 1px solid ${theme.colors.border.primary};
+        color: ${theme.colors.text.primary};
+        font-size: 0.9rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+        &:first-child {
+            margin-top: 0;
+        }
     `,
     card: css`
         aspect-ratio: 16/9;
@@ -177,6 +192,31 @@ const styles = {
     `,
 };
 
+// LadyTube: 並びのボタン (v3.20.0)。keys は [最初の向き, 押し直したときの向き]。サーバーは server/ext/routes/screenshottags.js の galleryOrder
+const SORT_OPTIONS = [
+    { keys: ['recent', 'recent_asc'], label: '最近' },
+    { keys: ['name_asc', 'name_desc'], label: 'ファイル名' },
+    { keys: ['displayname_asc', 'displayname_desc'], label: '表示名' },
+    { keys: ['maker_asc', 'maker_desc'], label: 'メーカー' },
+    { keys: ['series_asc', 'series_desc'], label: 'シリーズ' },
+    { keys: ['release_desc', 'release_asc'], label: '公開日' },
+    { keys: ['random'], label: 'ランダム' },
+];
+
+// 並びの値が変わるところに出す見出し。名前・メーカー・シリーズ・公開日の並びのときだけ (最近・ランダムは null)。
+// 動画名の並びは、同じ名前の別の動画を分けるため動画の id で区切る
+const headOf = (sort, shot) => {
+    const t = (v) => String(v == null ? '' : v).trim();
+    switch (sort.replace(/_(asc|desc)$/, '')) {
+        case 'name': return { key: 'v' + shot.video_id, text: shot.filename || '' };
+        case 'displayname': return { key: 'v' + shot.video_id, text: shot.ext_display_name || shot.filename || '' };
+        case 'maker': return { key: 'm' + t(shot.ext_maker), text: t(shot.ext_maker) || 'メーカー未設定' };
+        case 'series': return { key: 's' + t(shot.ext_series), text: t(shot.ext_series) || 'シリーズなし' };
+        case 'release': return { key: 'r' + t(shot.ext_release_date), text: t(shot.ext_release_date) || '公開日なし' };
+        default: return null;
+    }
+};
+
 export default function ScreenshotGalleryPage() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -190,7 +230,8 @@ export default function ScreenshotGalleryPage() {
     // LadyTube: 自動作成か手動か (v3.19.0)。'1' = 自動作成のスクリーンショットだけ、'0' = 手動で撮ったものだけ
     const autoParam = searchParams.get('auto') === '1' ? '1' : searchParams.get('auto') === '0' ? '0' : '';
 
-    const allowedPerPages = [40, 60, 100];
+    // LadyTube: 200・400 を足した (v3.20.0。本体は 40・60・100)
+    const allowedPerPages = [40, 60, 100, 200, 400];
     const perPageParam = parseInt(searchParams.get('perPage'), 10);
     const defaultPerPage = parseInt(localStorage.getItem('screenshot_perPage'), 10) || 40;
     const itemsPerPage = allowedPerPages.includes(perPageParam)
@@ -198,6 +239,7 @@ export default function ScreenshotGalleryPage() {
         : (allowedPerPages.includes(defaultPerPage) ? defaultPerPage : 40);
 
     const [screenshots, setScreenshots] = useState([]);
+    const [shotsSort, setShotsSort] = useState('recent');   // 今の一覧を取ったときの並び (見出しはこれで決める。並びを替えた直後に前の一覧へ見出しを付けない)
     const [totalCount, setTotalCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const [tagCounts, setTagCounts] = useState(null);   // { tags: [{ tag, count }], total, untagged } (絞り込みの選択肢)
@@ -264,6 +306,7 @@ export default function ScreenshotGalleryPage() {
             const total = typeof data.total === 'number' ? data.total : items.length;
 
             setScreenshots(items);
+            setShotsSort(sort);
             setTotalCount(total);
 
             // スクロール位置の復元
@@ -317,7 +360,7 @@ export default function ScreenshotGalleryPage() {
             const newSeed = Math.floor(Math.random() * 1000000).toString();
             updateParams({ sort: 'random', seed: newSeed, page: '1' }, true);
         } else {
-            updateParams({ sort: 'recent', seed: null, page: '1' }, true);
+            updateParams({ sort: newSort, seed: null, page: '1' }, true);
         }
     };
 
@@ -399,18 +442,19 @@ export default function ScreenshotGalleryPage() {
                             ))}
                         </div>
                         <div className={styles.sortContainer}>
-                            {[
-                                { key: 'recent', label: '最近' },
-                                { key: 'random', label: 'ランダム' }
-                            ].map(opt => (
-                                <div
-                                    key={opt.key}
-                                    onClick={() => handleSortChange(opt.key)}
-                                    className={`${styles.sortButtonBase} ${sort === opt.key ? styles.sortButtonActive : styles.sortButtonInactive}`}
-                                >
-                                    {opt.label}
-                                </div>
-                            ))}
+                            {SORT_OPTIONS.map(opt => {
+                                const active = opt.keys.includes(sort);
+                                const arrow = opt.keys.length > 1 && active ? (sort.endsWith('_asc') ? ' ↑' : ' ↓') : '';
+                                return (
+                                    <div
+                                        key={opt.keys[0]}
+                                        onClick={() => handleSortChange(sort === opt.keys[0] && opt.keys[1] ? opt.keys[1] : opt.keys[0])}
+                                        className={`${styles.sortButtonBase} ${active ? styles.sortButtonActive : styles.sortButtonInactive}`}
+                                    >
+                                        {opt.label}{arrow}
+                                    </div>
+                                );
+                            })}
                         </div>
                         {/* LadyTube: 自動作成したスクリーンショットをすべて削除 (この PC からだけ。v3.19.0) */}
                         {isLocalPC && autoCounts && autoCounts.auto > 0 && (
@@ -421,14 +465,18 @@ export default function ScreenshotGalleryPage() {
                 </div>
 
                 <div className={styles.grid}>
-                    {screenshots.map((shot, idx) => (
+                    {screenshots.map((shot, idx) => {
+                        const head = headOf(shotsSort, shot);
+                        const prevHead = idx > 0 ? headOf(shotsSort, screenshots[idx - 1]) : null;
+                        return (
+                        <Fragment key={`${shot.id}-${idx}`}>
+                        {head && (!prevHead || prevHead.key !== head.key) && <div className={styles.groupHead}>{head.text}</div>}
                         <Link
-                            key={`${shot.id}-${idx}`}
                             to={`/watch/${shot.video_id}?t=${shot.timestamp}`}
                             draggable="false"
                             onDragStart={(e) => e.preventDefault()}
                             onClick={(e) => handleCardClick(e, shot)}
-                            title={`${shot.path || ''}${shot.display_name ? ' ' + shot.display_name : ''}`}
+                            title={`${shot.path || ''}${(shot.ext_display_name || shot.display_name) ? ' ' + (shot.ext_display_name || shot.display_name) : ''}`}
                             className={styles.card + (selMode && selected.has(shot.id) ? ' wlext-sel-on' : '')}
                         >
                             {selMode && <div className={'wlext-sel-badge' + (selected.has(shot.id) ? ' on' : '')}>{selected.has(shot.id) ? '✓' : ''}</div>}
@@ -455,7 +503,9 @@ export default function ScreenshotGalleryPage() {
                                 </div>
                             )}
                         </Link>
-                    ))}
+                        </Fragment>
+                        );
+                    })}
                 </div>
 
                 {!loading && totalCount === 0 && (

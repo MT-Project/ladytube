@@ -237,9 +237,10 @@ const getScreenshotGallery = (req, res) => {
     const offset = Math.max(0, (pageNum - 1) * limit);
 
     try {
-        let orderBy = 's.created_at DESC';
-        // LadyTube: タグの絞り込み (tag / untagged=1。v3.18.0。server/ext/routes/screenshottags.js)と、自動作成か手動か (auto=1|0。v3.19.0)
+        // LadyTube: タグの絞り込み (tag / untagged=1。v3.18.0。server/ext/routes/screenshottags.js)と、自動作成か手動か (auto=1|0。v3.19.0)、
+        // 並び (sort=<キー>_asc|desc。v3.20.0。galleryOrder)
         const shotTags = require('./ext/routes/screenshottags');
+        let orderBy = shotTags.galleryOrder(sort);
         const where = shotTags.galleryWhere(req.query);
         const queryParams = [...where.params];
 
@@ -265,10 +266,12 @@ const getScreenshotGallery = (req, res) => {
         queryParams.push(limit, offset);
 
         const rows = db.prepare(`
-             SELECT s.id, s.timestamp, s.created_at, f.id as video_id, f.filename, f.path, m.display_name
+             SELECT s.id, s.timestamp, s.created_at, f.id as video_id, f.filename, f.path, m.display_name,
+                    e.display_name AS ext_display_name, e.maker AS ext_maker, e.series AS ext_series, e.release_date AS ext_release_date
              FROM screenshots s
              JOIN metadata m ON s.hash = m.hash
              JOIN files f ON f.hash = m.hash
+             LEFT JOIN ext_video_meta e ON e.hash = s.hash
              WHERE 1 = 1${where.sql}
              GROUP BY s.id
              ORDER BY ${orderBy}

@@ -47,6 +47,28 @@ exports.galleryWhere = (query) => {
     return { sql, params };
 };
 
+// スクショ一覧の並び (v3.20.0)。sort = <キー>_asc|desc。ランダムは routes.js が扱う。知らない値は「最近」(新しい順)
+//   キー: recent (撮った日時)・name (ファイル名)・displayname (表示動画名)・maker・series・release (公開日)
+//   並びの式は検索 (db.js の SORT_MAP) と同じ ext_namekey(...)。メーカー・シリーズ・公開日が空の動画は、向きに関わらず最後に置く。
+//   向きが変えるのは第1キーだけ。同じ値の中は「動画の表示名 → 動画 → 動画内の時刻 → id」の決まった順 (全順序にして、ページ送りで重複や抜けを出さない)。
+//   本体の一覧 (routes.js の getScreenshotGallery) は screenshots s・files f と ext_video_meta e を引いている前提
+const GALLERY_DISP = "ext_namekey(COALESCE(NULLIF(e.display_name,''), f.filename))";
+const GALLERY_TAIL = 'f.id ASC, s.timestamp ASC, s.id ASC';
+const GALLERY_COLUMN = { maker: 'e.maker', series: 'e.series', release: 'e.release_date' };
+exports.galleryOrder = (sort) => {
+    const m = /^(recent|name|displayname|maker|series|release)_(asc|desc)$/.exec(String(sort || ''));
+    if (!m) return 's.created_at DESC, s.id DESC';
+    const [, key, dir] = m;
+    const D = dir.toUpperCase();
+    if (key === 'recent') return `s.created_at ${D}, s.id ${D}`;
+    if (key === 'name') return `ext_namekey(f.filename) ${D}, ${GALLERY_TAIL}`;
+    if (key === 'displayname') return `${GALLERY_DISP} ${D}, ${GALLERY_TAIL}`;
+    const col = GALLERY_COLUMN[key];
+    // ext_namekey は大文字小文字・全角半角・かなの種類を畳むので、そのあとに元の値でも並べる (綴りの違う同じ名前が、動画名の順に混ざって見出しが行き来しないように)
+    const first = key === 'release' ? `${col} ${D}` : `ext_namekey(${col}) ${D}, ${col} ${D}`;
+    return `(TRIM(IFNULL(${col},''), char(10,13,32)) = '') ASC, ${first}, ${GALLERY_DISP} ASC, ${GALLERY_TAIL}`;
+};
+
 // POST /ext/api/screenshots/tags  { ids, tags, mode }
 //   set    = ids それぞれのタグを tags にそろえる (外す・足す。ids が1つのときは今のタグを返す)
 //   add    = tags を足す (あるものはそのまま)
