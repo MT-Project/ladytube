@@ -35,11 +35,16 @@ var LEAD_RE;
 try { LEAD_RE = new RegExp('^[^\\p{L}\\p{N}]+', 'u'); }
 catch (e) { LEAD_RE = /^[^0-9A-Za-zぁ-ヿ㐀-鿿豈-﫿０-９Ａ-Ｚａ-ｚｦ-ﾟ]+/; }
 
-export function nameKey(input) {
+// 手順 1〜3 だけ (全角半角・かな種別・英字の大小をそろえる)。一覧ページの名前の絞り込みが、部分一致の照合に使う
+// (並べ替えのキーは 4・5 で頭の記号を落とし数字を桁そろえするので、部分一致には使えない)
+export function nameFold(input) {
     var s = (input == null) ? '' : String(input);
     try { s = s.normalize('NFKC'); } catch (e) { /* 古い環境は素通し */ }
-    s = kataToHira(s);
-    s = s.toLowerCase();
+    return kataToHira(s).toLowerCase();
+}
+
+export function nameKey(input) {
+    var s = nameFold(input);
     var stripped = s.replace(LEAD_RE, '');
     if (stripped) s = stripped;        // 全て記号なら元のキーを使う
     s = padNumbers(s);

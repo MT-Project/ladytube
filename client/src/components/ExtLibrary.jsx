@@ -47,7 +47,7 @@ function RenameDialog({ l, onDone, onClose }) {
     };
     return (
         <ExtDialog title="ライブラリの名前を変更" onClose={onClose} onSave={save} saveLabel="変更">
-            <div><input ref={inp} className="wlext-input" defaultValue={l.name} maxLength="40" /></div>
+            <div><input ref={inp} className="wlext-input" aria-label="ライブラリの名前" defaultValue={l.name} maxLength="40" /></div>
         </ExtDialog>
     );
 }
@@ -69,7 +69,7 @@ function DeleteDialog({ l, onDone, onClose }) {
                 <div>{'ライブラリ「' + l.name + '」を削除します。動画ファイルそのものは消えません。'}</div>
                 <div>データベースのファイルは libraries\_trash フォルダへ移します（元に戻すときはそこから戻せます）。</div>
                 <div style={{ marginTop: '0.6rem' }}>確認のため、ライブラリの名前を入力してください。</div>
-                <input ref={inp} className="wlext-input" placeholder={l.name} />
+                <input ref={inp} className="wlext-input" aria-label="確認のためライブラリの名前を入力" placeholder={l.name} />
             </div>
         </ExtDialog>
     );
@@ -138,26 +138,26 @@ export function ExtLibrarySettings() {
     if (!LIB) return null;
     return (
         <div ref={block} className="wlext-settings-host wlext-settings-section wlext-lib-section">
-            <h3 className="wlext-ext-h3"><Icon name="database" size={16} /><span>ライブラリ</span></h3>
+            <h2 className="wlext-ext-h3"><Icon name="database" size={16} /><span>ライブラリ</span></h2>
             <Note>ライブラリごとに、スキャン対象フォルダ・動画・タグ・評価などのメタデータを別々に持ちます。出演者・公開設定・プリセットタグ・FANZA API・出演者タグは全ライブラリ共通です。切り替えと削除は、サーバーを動かしている PC（localhost）からのみ行えます。</Note>
             <div className="wlext-lib-warning" style={{ display: msgs.length ? '' : 'none' }}>{msgs.join('\n')}</div>
             <div className="wlext-lib-list">
                 {data && (data.error ? '読み込みに失敗: ' + data.error : data.libraries.map(l => <LibraryRow key={l.id} l={l} data={data} reload={reload} />))}
             </div>
-            <h4 className="wlext-lib-h4">新しく作る</h4>
+            <h3 className="wlext-lib-h4">新しく作る</h3>
             <div className="wlext-inline wlext-lib-form">
-                <input ref={name} className="wlext-input" placeholder="新しいライブラリの名前" maxLength="40" />
-                <select ref={mode} className="wlext-input wlext-lib-mode">{MODES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+                <input ref={name} className="wlext-input" aria-label="新しいライブラリの名前" placeholder="新しいライブラリの名前" maxLength="40" />
+                <select ref={mode} className="wlext-input wlext-lib-mode" aria-label="作り方">{MODES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
                 <button className="wlext-btn wlext-btn-primary" disabled={busy === 'create'} onClick={create}>作成</button>
             </div>
-            <h4 className="wlext-lib-h4">ほかの videos.db を取り込む</h4>
+            <h3 className="wlext-lib-h4">ほかの videos.db を取り込む</h3>
             <Note>指定した videos.db をコピーして新しいライブラリにします（元のファイルは変更しません）。フォルダを選ぶと、その中の videos.db を取り込みます。出演者は名前で突き合わせて共通の出演者へまとめます。</Note>
             <div className="wlext-inline wlext-lib-form">
-                <input ref={path} className="wlext-input" placeholder="(例) D:\WomanLive\videos.db （フォルダでも可）" />
+                <input ref={path} className="wlext-input" aria-label="取り込む videos.db の場所" placeholder="(例) D:\WomanLive\videos.db （フォルダでも可）" />
                 <button className="wlext-btn" onClick={() => openExtDialog(FolderPicker, { isOpen: true, onSelect: (p) => { path.current.value = p; } })}>参照...</button>
             </div>
             <div className="wlext-inline wlext-lib-form">
-                <input ref={impName} className="wlext-input" placeholder="ライブラリの名前" maxLength="40" />
+                <input ref={impName} className="wlext-input" aria-label="取り込んだライブラリの名前" placeholder="ライブラリの名前" maxLength="40" />
                 <button className="wlext-btn wlext-btn-primary" disabled={busy === 'import'} onClick={doImport}>{busy === 'import' ? '取り込み中…' : '取り込む'}</button>
             </div>
         </div>

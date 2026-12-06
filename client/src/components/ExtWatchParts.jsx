@@ -26,6 +26,7 @@ import { queueGo, setQueueOn, useQueue } from '../utils/playQueue';
 import ExtSlot from './ExtSlot';
 import { toast } from '../utils/toast';
 import { lightbox } from '../utils/imageDialogs';
+import { pressable } from '../utils/pressable';
 import { videoName } from '../utils/formatters';
 import { useUI } from '../contexts/UIContext';
 
@@ -82,7 +83,7 @@ export function CoverCard({ videoId }) {
     if (missing) return null;
     const url = '/ext/api/video/' + id + '/cover';
     return (
-        <div key={gen} className="wlext-cover-card" title="カバー画像 (クリックで拡大)" onClick={() => lightbox(url)}>
+        <div key={gen} className="wlext-cover-card" title="カバー画像 (クリックで拡大)" aria-label="カバー画像を拡大" onClick={() => lightbox(url)} {...pressable()}>
             <img alt="カバー画像" src={url} onError={() => { noCover.add(id); setMissing(true); }} />
             <div className="wlext-cover-badge">カバー</div>
         </div>

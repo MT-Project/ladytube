@@ -15,7 +15,7 @@ export const theme = {
             secondary: 'var(--text-secondary)',
             placeholder: 'var(--text-secondary)',
             inverse: 'var(--text-inverse)',
-            link: 'var(--accent)',
+            link: 'var(--accent-text, var(--accent))',
         },
         border: {
             primary: 'var(--border-primary)',
@@ -23,9 +23,12 @@ export const theme = {
             focus: 'var(--border-focus)',
         },
         accent: {
-            primary: 'var(--accent)',
+            primary: 'var(--accent)',        // 線・枠・ホバーの縁など飾り
             hover: 'var(--accent-hover)',
             light: 'var(--accent-light)',
+            solid: 'var(--accent-solid, var(--accent))',              // 白文字を載せる塗り
+            solidHover: 'var(--accent-solid-hover, var(--accent-hover))',
+            text: 'var(--accent-text, var(--accent))',                // アクセント色の文字
         },
         status: {
             success: 'var(--status-success)',
@@ -35,9 +38,9 @@ export const theme = {
         },
         button: {
             primary: {
-                bg: 'var(--accent)',
+                bg: 'var(--accent-solid, var(--accent))',
                 text: '#ffffff', // Primary buttons usually keep white text even in dark mode
-                hover: 'var(--accent-hover)'
+                hover: 'var(--accent-solid-hover, var(--accent-hover))'
             },
             secondary: {
                 bg: 'var(--bg-secondary)',

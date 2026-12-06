@@ -15,6 +15,7 @@ import { ExtDialog } from '../components/ExtDialog';
 import { ChipInput } from '../components/ExtChipInput';
 import { useChips } from '../utils/chips';
 import { openExtDialog } from '../utils/extDialog';
+import { pressable } from '../utils/pressable';
 import { toast } from '../utils/toast';
 import { extApi } from '../services/extApi';
 import { formatAgeYm, formatDuration, formatYmd } from '../utils/formatters';
@@ -34,7 +35,7 @@ function HeaderEdit({ as, className, value, empty, big, onSave }) {
     useLayoutEffect(() => { if (editing) input.current.focus(); }, [editing]);
     if (!editing) {
         const Tag = as;
-        return <Tag className={className} style={{ cursor: 'pointer' }} title="クリックで編集" onClick={() => { done.current = false; setEditing(true); }}>{value || empty}</Tag>;
+        return <Tag className={className} style={{ cursor: 'pointer' }} title="クリックで編集" onClick={() => { done.current = false; setEditing(true); }} {...pressable()} role={undefined}>{value || empty}</Tag>;
     }
     const finish = (save) => {
         if (done.current) return;
@@ -59,7 +60,7 @@ function ValueCell({ text, empty, edit, onOpen }) {
     if (!editing) {
         return (
             <div className={'v editable' + (empty ? ' empty' : '')} title="クリックで編集"
-                onClick={() => { if (onOpen) onOpen(); else { done.current = false; setEditing(true); } }}>{text}</div>
+                onClick={() => { if (onOpen) onOpen(); else { done.current = false; setEditing(true); } }} {...pressable()}>{text}</div>
         );
     }
     const commit = () => {
@@ -115,7 +116,7 @@ function ChipRow({ label, values, onEdit }) {
             <Row label={label}>
                 <div className="v">
                     <span className="wlext-pp-tags">{values.map((a, i) => <span key={i} className="wlext-pp-tag">{a}</span>)}</span>
-                    <span className="wlext-link" style={{ marginLeft: '0.5rem', fontSize: '0.8rem' }} onClick={onEdit}><Icon name="pencil" size={12} />編集</span>
+                    <span className="wlext-link" style={{ marginLeft: '0.5rem', fontSize: '0.8rem' }} onClick={onEdit} {...pressable()}><Icon name="pencil" size={12} />編集</span>
                 </div>
             </Row>
         </div>
@@ -158,8 +159,8 @@ function PerfLinks({ urls, onEdit }) {
                 return <a key={u} className="wlext-pp-link" href={u} target="_blank" rel="noopener noreferrer" title={k.label + ': ' + shown}><Icon name={k.icon} size={18} /></a>;
             })}
             {urls.length
-                ? <span className="wlext-pp-link edit" title="関連URLを編集" onClick={onEdit}><Icon name="pencil" size={14} /></span>
-                : <span className="wlext-link wlext-pp-link-add" onClick={onEdit}><Icon name="plus" size={12} />関連URL</span>}
+                ? <span className="wlext-pp-link edit" title="関連URLを編集" aria-label="関連URLを編集" onClick={onEdit} {...pressable()}><Icon name="pencil" size={14} /></span>
+                : <span className="wlext-link wlext-pp-link-add" onClick={onEdit} {...pressable()}><Icon name="plus" size={12} />関連URL</span>}
         </div>
     );
 }
@@ -267,8 +268,8 @@ function PerformerView({ id }) {
     return (
         <ExtListPage title={title}>
             <div className="wlext-pp-header">
-                <div className="wlext-pp-image" title="画像をクリックで拡大"
-                    onClick={() => { if (perf.has_image) lightbox(extApi.performerImageUrl(id, Date.now()), { onEdit: pickAndCrop }); else pickAndCrop(); }}>
+                <div className="wlext-pp-image" title="画像をクリックで拡大" aria-label={perf.has_image ? '画像を拡大' : '画像を設定'}
+                    onClick={() => { if (perf.has_image) lightbox(extApi.performerImageUrl(id, Date.now()), { onEdit: pickAndCrop }); else pickAndCrop(); }} {...pressable()}>
                     {perf.has_image && !img.broken
                         ? <img alt={perf.name} src={extApi.performerImageUrl(id, img.v)} onError={() => setImg(x => ({ ...x, broken: true }))} />
                         : <Icon name="user" size="1.2em" sw={1.5} />}
@@ -324,8 +325,8 @@ function PerformerView({ id }) {
             <div className="wlext-pp-section-title">
                 <span>関連スクリーンショット</span>
                 <span className="wlext-pp-title-actions">
-                    <div className={'wlext-plist-sortbtn' + (shots.mode === 'recent' ? ' active' : '')} onClick={() => loadShots('recent')}>最近</div>
-                    <div className={'wlext-plist-sortbtn' + (shots.mode === 'random' ? ' active' : '')} title="押すたびに抽選し直します" onClick={() => loadShots('random')}>ランダム</div>
+                    <div className={'wlext-plist-sortbtn' + (shots.mode === 'recent' ? ' active' : '')} onClick={() => loadShots('recent')} {...pressable(shots.mode === 'recent')}>最近</div>
+                    <div className={'wlext-plist-sortbtn' + (shots.mode === 'random' ? ' active' : '')} title="押すたびに抽選し直します" onClick={() => loadShots('random')} {...pressable(shots.mode === 'random')}>ランダム</div>
                 </span>
             </div>
             <ShotGrid list={shots.list} />

@@ -52,7 +52,7 @@ function PerformerInput({ values, setValues }) {
                     {suggest.list.filter(p => !values.some(v => v.id === p.id)).map(p => (
                         <div key={p.id} onMouseDown={(e) => { e.preventDefault(); pick(p); }}>{p.name + (p.furigana ? '（' + p.furigana + '）' : '')}</div>
                     ))}
-                    <div style={{ borderTop: '1px solid var(--border-primary,#ccc)', color: 'var(--accent,#007acc)' }}
+                    <div style={{ borderTop: '1px solid var(--border-primary,#ccc)', color: 'var(--accent-text,#007acc)' }}
                         onMouseDown={(e) => { e.preventDefault(); add(suggest.q); }}>{'＋「' + suggest.q + '」を新規追加'}</div>
                 </div>,
                 document.body

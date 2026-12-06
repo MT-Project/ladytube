@@ -54,7 +54,7 @@ const styles = {
         align-items: center;
         color: ${theme.colors.text.secondary};
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
     `,
     folderName: css`
@@ -62,7 +62,7 @@ const styles = {
         font-size: 0.95rem;
         color: ${theme.colors.text.primary};
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
             text-decoration: underline;
         }
     `,
@@ -153,7 +153,7 @@ function TreeNode({ folder, level = 0 }) {
                 )}
 
                 {isExpanded ? (
-                    <FolderOpen size={18} color={theme.colors.accent.primary} />
+                    <FolderOpen size={18} color={theme.colors.accent.text} />
                 ) : (
                     <Folder size={18} color={theme.colors.text.secondary} />
                 )}

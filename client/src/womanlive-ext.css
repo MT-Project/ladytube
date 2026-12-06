@@ -11,26 +11,41 @@
    本家CSSの後に読み込まれるため、同セレクタ・同特異度で上書きできる。
    status-* (成功/エラー等の意味色) は本家のまま変更しない。
    ============================================================= */
-/* ライトモード: 背景 #F2F2F2 / 文字 #685454 / アクセント #EA8A8A */
+/* ライトモード (v3.21.0。次の4色が基調):
+     pumpkin #D55448 (アクセント) / canteloupe #FFA577 (淡い強調) / cotton #F9F9FF (背景) / hot chocolate #896E69 (文字・中間色)
+   4色そのままでは文字に足りない (hot chocolate は cotton の上で 4.45:1、白文字を載せた pumpkin は 4.05:1) ので、
+   文字とボタンに使う濃い段を同じ色相で作った。測った比は背景 cotton #F9F9FF の上:
+     --bg-*          cotton に hot chocolate を 5〜14% 混ぜた中間色。--bg-selected は canteloupe の淡い色
+     --text-primary  hot chocolate を暗くした色 (7.96:1)。--text-secondary はその中間 (5.82:1。ホバーの地 #E9E6EA の上でも 4.94:1)
+     --accent        pumpkin のまま。線・枠・ホバーの縁・スライダーなど飾り (3.86:1。文字と白文字の地には使わない)
+     --accent-solid  白文字を載せる塗り (主ボタン・選択中のボタン・印)。pumpkin を少し暗くして白文字で 4.71:1
+     --accent-text   アクセント色の文字 (リンク・ホバーの色)。5.30:1
+     --accent-light  canteloupe の透過 (チップの地・入力欄のフォーカスの輪)
+     --star-on/off   評価の★ (4.11:1 / 3.33:1。図形は 3:1 以上) */
 :root {
-    --bg-primary: #F2F2F2;
-    --bg-secondary: #E7E0E0;
-    --bg-tertiary: #ECE6E6;
+    --bg-primary: #F9F9FF;
+    --bg-secondary: #F0EEF3;
+    --bg-tertiary: #F3F2F8;
     --bg-modal: #FFFFFF;
-    --bg-hover: #E4D9D9;
-    --bg-selected: #F6DFDF;
-    --text-primary: #685454;
-    --text-secondary: #927E7E;
+    --bg-hover: #E9E6EA;
+    --bg-selected: #FFE9DD;
+    --text-primary: #5E4945;
+    --text-secondary: #765C57;
     --text-inverse: #FFFFFF;
-    --border-primary: #DCD0D0;
-    --border-secondary: #CCBEBE;
-    --border-focus: #EA8A8A;
-    --accent: #EA8A8A;
-    --accent-hover: #DE6F6F;
-    --accent-light: rgba(234, 138, 138, 0.18);
-    --glass: rgba(242, 242, 242, 0.9);
+    --border-primary: #E0DADE;
+    --border-secondary: #D2C8CB;
+    --border-focus: #C44C41;
+    --accent: #D55448;
+    --accent-hover: #C44C41;
+    --accent-solid: #C44C41;
+    --accent-solid-hover: #A93D34;
+    --accent-text: #B2443A;
+    --star-on: #BF5F1A;
+    --star-off: #9C847E;
+    --accent-light: rgba(255, 165, 119, 0.28);
+    --glass: rgba(249, 249, 255, 0.9);
     --card-bg: #FFFFFF;
-    --border-color: #DCD0D0;
+    --border-color: #E0DADE;
 }
 /* ダークモード: 背景 #000000 / 文字 #FFDEDE / アクセント #CF0F47 */
 .dark {
@@ -48,6 +63,11 @@
     --border-focus: #CF0F47;
     --accent: #CF0F47;
     --accent-hover: #A50C39;
+    --accent-solid: #CF0F47;
+    --accent-solid-hover: #A50C39;
+    --accent-text: #F0507A;   /* #CF0F47 は黒の上で 3.81:1。文字には 6.13:1 のこの色 */
+    --star-on: #f5b301;
+    --star-off: #92485D;      /* #4D2230 は黒の上で 1.59:1。これは 3.31:1 */
     --accent-light: rgba(207, 15, 71, 0.22);
     --glass: rgba(0, 0, 0, 0.92);
     --card-bg: #14060B;
@@ -97,10 +117,10 @@
     font-size: 1.35rem;
     line-height: 1;
     cursor: pointer;
-    color: var(--border-secondary, #c9c9c9);
+    color: var(--star-off, var(--border-secondary, #c9c9c9));
     transition: transform 0.1s, color 0.1s;
 }
-.wlext-star.on { color: #f5b301; }
+.wlext-star.on { color: var(--star-on, #f5b301); }
 .wlext-star:hover { transform: scale(1.15); }
 .wlext-rating.readonly .wlext-star { cursor: default; }
 .wlext-rating.readonly .wlext-star:hover { transform: none; }
@@ -133,7 +153,7 @@
     overflow: hidden;
 }
 .wlext-pill:hover { border-color: var(--accent, #007acc); }
-.wlext-pill:hover .wlext-pill-name { color: var(--accent, #007acc); }
+.wlext-pill:hover .wlext-pill-name { color: var(--accent-text, #007acc); }
 .wlext-pill-img {
     flex: none;
     width: calc(1lh + 0.5rem);
@@ -185,7 +205,7 @@
 .wlext-detail-grid > .wlext-key { white-space: nowrap; }
 .wlext-detail-grid > .wlext-val { word-break: break-all; }
 .wlext-link {
-    color: var(--accent, #007acc);
+    color: var(--accent-text, #007acc);
     cursor: pointer;
 }
 .wlext-link:hover { text-decoration: underline; }
@@ -215,7 +235,7 @@
     margin: -0.25rem 0 0.6rem; padding: 0; border: 0; background: none; cursor: pointer;
     font: inherit; font-weight: bold; color: var(--text-primary, #333); text-align: left;
 }
-.wlext-fold-head:hover { color: var(--accent, #007acc); }
+.wlext-fold-head:hover { color: var(--accent-text, #007acc); }
 .wlext-fold-head .wlext-ico { transition: transform 0.15s; }
 .wlext-fold.closed { padding-top: 0.6rem; padding-bottom: 0.6rem; }
 .wlext-fold.closed .wlext-fold-head { margin: 0; }
@@ -254,7 +274,7 @@ body.wlext-std .wlext-meta-block .wlext-summary { display: none; }
     align-items: center;
 }
 .wlext-genre-chip::before { content: "ジャンル: "; opacity: 0.6; }
-.wlext-genre-chip:hover { color: var(--accent, #007acc); border-color: var(--accent, #007acc); }
+.wlext-genre-chip:hover { color: var(--accent-text, #007acc); border-color: var(--accent, #007acc); }
 
 /* ---- スクリーンショット表示サイズ変更 (幅は client/src/components/ExtWatchParts.jsx が欄に --wlext-ss-w / --wlext-ss-h で付ける) ---- */
 [data-wlext-std="screenshots"] [data-wlext-std="screenshot-card"],
@@ -285,7 +305,7 @@ body.wlext-std .wlext-meta-block .wlext-summary { display: none; }
     bottom: 2rem;
     right: 9rem;
     width: 3rem; height: 3rem; border-radius: 50%;
-    background-color: var(--accent, #007acc);
+    background-color: var(--accent-solid, #007acc);
     opacity: 0.7; color: #fff; border: none; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2);
@@ -299,7 +319,7 @@ body.wlext-std .wlext-meta-block .wlext-summary { display: none; }
     bottom: 2rem;
     right: 5.5rem;   /* 詳細情報を編集 (.wlext-edit-fab。本家のタグ編集ボタンの位置 2rem) の左 */
     width: 3rem; height: 3rem; border-radius: 50%;
-    background-color: var(--accent, #007acc);
+    background-color: var(--accent-solid, #007acc);
     opacity: 0.7; color: #fff; border: none; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
@@ -401,10 +421,21 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 }
 .wlext-btn:hover { background: var(--bg-hover, #eee); }
 .wlext-btn-primary {
-    background: var(--accent, #007acc); color: #fff; border: none; font-weight: bold;
+    background: var(--accent-solid, #007acc); color: #fff; border: none; font-weight: bold;
 }
-.wlext-btn-primary:hover { background: var(--accent-hover, #005fa3); }
-.wlext-close-x { cursor: pointer; color: var(--text-secondary, #888); display: flex; }
+.wlext-btn-primary:hover { background: var(--accent-solid-hover, #005fa3); }
+/* ✕ は button (v3.21.0)。余白と負の余白で、見た目の位置は変えずに押せる範囲だけ広げる */
+.wlext-close-x { cursor: pointer; color: var(--text-secondary, #888); display: flex; background: none; border: none; padding: 0.3rem; margin: -0.3rem; font: inherit; border-radius: 4px; }
+.wlext-close-x:focus-visible { outline: 2px solid var(--border-focus, #007acc); }
+.wlext-dialog:focus { outline: none; }
+/* 押せる div / span (utils/pressable.js) を Tab で選んでいるときの枠。枠が切れないよう内側に、
+   選択中 (アクセント色の地) でも見えるよう、文字と同じ色で描く */
+[role="button"]:focus-visible, [role="switch"]:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+/* 入力したあとに外側・Esc で閉じようとしたときの確認 (ExtDialog.jsx) */
+.wlext-dialog-discard { align-items: center; flex-wrap: wrap; }
+.wlext-dialog-discard > span { flex: 1; font-size: 0.85rem; }
+/* 狭い画面では、文は1行ぶんの幅をとり、ボタンは次の行へ */
+@media (max-width: 640px) { .wlext-dialog-discard > span { flex-basis: 100%; } }
 
 /* ---- タグ自動付与ルール ---- */
 .wlext-rules { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.6rem; }
@@ -431,9 +462,9 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     font-size: 0.82rem; font-weight: 600; color: var(--text-primary, #222);
     padding: 0.25rem 0; user-select: none;
 }
-.wlext-taggroup-header:hover { color: var(--accent, #007acc); }
+.wlext-taggroup-header:hover { color: var(--accent-text, #007acc); }
 .wlext-taggroup-tri { font-size: 0.7rem; color: var(--text-secondary, #888); }
-.wlext-taggroup-header:hover .wlext-taggroup-tri { color: var(--accent, #007acc); }
+.wlext-taggroup-header:hover .wlext-taggroup-tri { color: var(--accent-text, #007acc); }
 .wlext-taggroup-body {
     display: flex; flex-direction: column; gap: 0.4rem;
     padding-left: 0.8rem; margin: 0.15rem 0 0.1rem;
@@ -448,7 +479,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 }
 .wlext-tagselect-item:hover { border-color: var(--accent, #007acc); }
 .wlext-tagselect-item.on {
-    background: var(--accent, #007acc); color: #fff; border-color: var(--accent, #007acc);
+    background: var(--accent-solid, #007acc); color: #fff; border-color: var(--accent-solid, #007acc);
 }
 
 /* ---- 出演者タグ風 入力 (チップ) ---- */
@@ -466,6 +497,14 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 }
 .wlext-chip .x { cursor: pointer; opacity: 0.7; }
 .wlext-chip .x:hover { opacity: 1; }
+/* 検索画面の「絞り込み中の条件」のチップ (v3.21.0。ExtFacets.jsx の ExtFilterChips。見た目は上の .wlext-chip を使う) */
+.wlext-filterchips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+/* スマホ幅: SearchPage の statusBar の左の余白 92px (左上の「絞り込み」ボタンを避ける) は、ボタンの下にあるこの行には要らない */
+@media (max-width: 640px) { .wlext-filterchips { margin-left: -92px; } }
+.wlext-filterchips .wlext-chip .x {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: none; border: none; padding: 0; color: inherit; font: inherit; line-height: 1;
+}
 .wlext-chip-input {
     border: none; outline: none; background: transparent;
     color: var(--text-primary, #222); font-size: 0.8rem; min-width: 80px; flex: 1;
@@ -529,16 +568,16 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-pp-rating { display: flex; flex-direction: column; align-items: flex-end; }
 .wlext-pp-links { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 8px; margin-top: 0.5rem; max-width: 11rem; }
 .wlext-pp-link { display: inline-flex; color: var(--text-secondary, #888); cursor: pointer; }
-.wlext-pp-link:hover { color: var(--accent, #007acc); }
+.wlext-pp-link:hover { color: var(--accent-text, #007acc); }
 .wlext-pp-link-add { font-size: 0.8rem; }
 .wlext-url-row { margin-bottom: 0.4rem; }
 .wlext-url-row .wlext-input { flex: 1; min-width: 0; }
 .wlext-url-row .wlext-btn, .wlext-url-add { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .wlext-url-row .wlext-btn { padding: 0.4rem 0.6rem; }
 .wlext-pp-name { font-size: 1.6rem; font-weight: bold; margin: 0; cursor: pointer; }
-.wlext-pp-name:hover { color: var(--accent, #007acc); }
+.wlext-pp-name:hover { color: var(--accent-text, #007acc); }
 .wlext-pp-furigana { color: var(--text-secondary, #888); font-size: 0.9rem; margin-top: 0.15rem; cursor: pointer; }
-.wlext-pp-furigana:hover { color: var(--accent, #007acc); }
+.wlext-pp-furigana:hover { color: var(--accent-text, #007acc); }
 
 /* 氏名/ふりがなが画像の下に回り込む狭い画面では、画像を拡大して余白を減らす
    (情報欄 min-width:280px + 画像200px + gap を下回って縦積みになる ~540px 以下が対象) */
@@ -622,14 +661,14 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-ss-pick-card.wlext-ss-sel::after {
     content: '✓'; position: absolute; top: 4px; right: 4px;
     width: 20px; height: 20px; border-radius: 50%;
-    background: var(--accent, #007acc); color: #fff; font-size: 13px; font-weight: bold;
+    background: var(--accent-solid, #007acc); color: #fff; font-size: 13px; font-weight: bold;
     display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.4);
 }
 /* スクリーンショットのタグ (v3.18.0): 動画ページ・スクリーンショット一覧のカード左下の小さなラベル (先頭のタグ +残りの数。全部は title) */
 .wlext-shot-tags {
     position: absolute; left: 4px; bottom: 4px; z-index: 2;
     max-width: calc(100% - 56px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    background: var(--accent, #007acc); color: #fff; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 2px;
+    background: var(--accent-solid, #007acc); color: #fff; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 2px;
 }
 /* タグ画像の候補: 上の説明と、そのタグを付けたスクリーンショットの印 */
 .wlext-shot-pickinfo { color: var(--text-secondary, #888); font-size: 0.78rem; line-height: 1.5; margin-bottom: 0.6rem; }
@@ -641,7 +680,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-autoshot-btn { margin-left: 0.8rem; padding: 0.15rem 0.7rem; font-size: 0.8rem; }
 .wlext-shot-pickmark {
     position: absolute; left: 4px; top: 4px; z-index: 2; pointer-events: none;
-    background: var(--accent, #007acc); color: #fff; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 2px;
+    background: var(--accent-solid, #007acc); color: #fff; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 2px;
 }
 .wlext-ss-pick-msg { grid-column: 1 / -1; color: var(--text-secondary, #888); font-size: 0.85rem; padding: 1.2rem 0.2rem; text-align: center; }
 
@@ -652,9 +691,13 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     border: 1px solid var(--border-primary, #e4e4e4);
     border-radius: 0.5rem;
 }
-.wlext-settings-section h3 { margin: 0 0 1rem; font-size: 1rem; }
-/* 拡張機能セクション見出し: 先頭にモノクロ puzzle アイコン */
-.wlext-settings-section h3.wlext-ext-h3 { display: flex; align-items: center; gap: 0.4rem; }
+.wlext-settings-section h3, .wlext-settings-section h2.wlext-ext-h3 { margin: 0 0 1rem; font-size: 1rem; }
+/* 拡張機能セクション見出し (v3.21.0 から h2。本体の項目と同じ段): 先頭にモノクロのアイコン */
+.wlext-settings-section h3.wlext-ext-h3, .wlext-settings-section h2.wlext-ext-h3 { display: flex; align-items: center; gap: 0.4rem; }
+/* 「保存」の横の「未保存」の印 (utils/unsaved.jsx。文字が入っているときだけ出す) */
+.wlext-unsaved { font-size: 0.78rem; font-weight: bold; color: var(--accent-text, #c44); white-space: nowrap; }
+.wlext-unsaved:empty { display: none; }
+.wlext-unsaved::before { content: ''; display: inline-block; width: 0.5em; height: 0.5em; margin-right: 0.35em; border-radius: 50%; background: currentColor; }
 .wlext-ext-h3 .wlext-ico { width: 16px; height: 16px; flex-shrink: 0; }
 .wlext-inline { display: flex; gap: 0.5rem; align-items: center; }
 .wlext-inline .wlext-input { flex: 1; }
@@ -697,13 +740,16 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 }
 .wlext-plist-sortbtn:hover { background: var(--bg-hover, #eee); }
 .wlext-plist-sortbtn.active {
-    background: var(--accent, #007acc); color: #fff; font-weight: bold; border-color: transparent;
+    background: var(--accent-solid, #007acc); color: #fff; font-weight: bold; border-color: transparent;
 }
 .wlext-plist-select {
     padding: 0.35rem 0.5rem; border-radius: 0.25rem; font-size: 0.85rem;
     background: var(--bg-modal, #fff); color: var(--text-primary, #222);
     border: 1px solid var(--border-primary, #ccc); outline: none;
 }
+/* 「名前で絞る」欄 (ExtListParts.jsx の ExtNameFilter)。狭い画面は欄を1行いっぱいに */
+.wlext-plist-namefilter { width: 16rem; max-width: 100%; }
+@media (max-width: 640px) { .wlext-plist-namefilter { width: auto; flex: 1 1 10rem; } }
 .wlext-plist-count { font-size: 0.85rem; color: var(--text-secondary, #888); margin-bottom: 0.8rem; }
 /* 画像140pxを最小幅とし、横幅に余白が出ないよう各カードを引き伸ばす(レスポンシブ) */
 .wlext-plist-grid {
@@ -716,7 +762,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     text-align: center; cursor: pointer;
 }
 .wlext-plist-card.dup .wlext-plist-name::after {
-    content: ' ⧉'; color: var(--accent, #007acc); font-size: 0.8rem;
+    content: ' ⧉'; color: var(--accent-text, #007acc); font-size: 0.8rem;
 }
 .wlext-plist-img {
     position: relative;
@@ -736,7 +782,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-plist-stars { line-height: 1; margin-top: 0.15rem; }
 .wlext-plist-stars .wlext-star { font-size: 0.8rem; }
 .wlext-plist-age { font-size: 0.72rem; color: var(--text-secondary, #888); margin-top: 0.1rem; }
-.wlext-plist-stat { font-size: 0.75rem; color: var(--accent, #007acc); margin-top: 0.1rem; }
+.wlext-plist-stat { font-size: 0.75rem; color: var(--accent-text, #007acc); margin-top: 0.1rem; }
 
 /* ---- シリーズ一覧 ---- */
 .wlext-series-grid {
@@ -760,7 +806,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     font-size: 0.88rem; color: var(--text-primary, #222);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.wlext-series-card:hover .wlext-series-name { color: var(--accent, #007acc); }
+.wlext-series-card:hover .wlext-series-name { color: var(--accent-text, #007acc); }
 .wlext-series-rating { display: flex; align-items: center; line-height: 1; }
 .wlext-series-rating .wlext-rating { margin: 0; }
 .wlext-series-rating .wlext-star { font-size: 0.85rem; }
@@ -769,7 +815,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-series-makers { font-size: 0.75rem; color: var(--text-secondary, #888); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wlext-name-list .wlext-series-makers { display: inline; margin-left: 0.6rem; }
 /* シリーズから自動で付けるタグ (SeriesPage.jsx の RuleTags。v3.17.0)。ルールのあるシリーズだけ、名前の下 (名前のみの表示では右) に出す */
-.wlext-series-rule { display: flex; align-items: center; gap: 0.25rem; font-size: 0.72rem; color: var(--accent, #007acc); min-width: 0; }
+.wlext-series-rule { display: flex; align-items: center; gap: 0.25rem; font-size: 0.72rem; color: var(--accent-text, #007acc); min-width: 0; }
 .wlext-series-rule span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wlext-name-list .wlext-series-rule { display: inline-flex; margin-left: 0.6rem; vertical-align: middle; max-width: 60%; }
 
@@ -788,7 +834,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     display: flex; align-items: center; justify-content: center;
     cursor: pointer; opacity: 0.85; transition: opacity 0.15s, background 0.15s;
 }
-.wlext-tag-edit:hover { opacity: 1; background: var(--accent, #007acc); }
+.wlext-tag-edit:hover { opacity: 1; background: var(--accent-solid, #007acc); }
 .wlext-tag-edit .wlext-ico { width: 15px; height: 15px; display: block; }
 /* プリセット順ソートのグループ見出し区切り (グリッド全幅) */
 .wlext-taglist-sep {
@@ -808,12 +854,12 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-taglist-sep + .wlext-name-list { margin-top: 0.5rem; }
 .wlext-name-list li { break-inside: avoid; padding: 0.2rem 0; }
 .wlext-name-item { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-primary, #222); text-decoration: none; }
-.wlext-name-item:hover .wlext-name-text { color: var(--accent, #007acc); text-decoration: underline; }
+.wlext-name-item:hover .wlext-name-text { color: var(--accent-text, #007acc); text-decoration: underline; }
 .wlext-name-count { color: var(--text-secondary, #888); font-size: 0.85em; }
 /* 選択モードの印は名前の前に小さく置く (カードの左上の印と同じ色) */
 .wlext-name-item .wlext-sel-badge { position: static; order: -1; flex-shrink: 0; width: 16px; height: 16px; font-size: 10px; border-width: 1px; box-shadow: none; }
 .wlext-name-item.wlext-sel-on { outline: none; }
-.wlext-name-item.wlext-sel-on .wlext-name-text { color: var(--accent, #007acc); font-weight: bold; }
+.wlext-name-item.wlext-sel-on .wlext-name-text { color: var(--accent-text, #007acc); font-weight: bold; }
 /* ブックマークの名前のみの表示は、名称変更・削除を行の右に置く */
 .wlext-name-list .wlext-bm-actions { display: inline-flex; margin: 0 0 0 0.8rem; }
 
@@ -838,7 +884,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     font-size: 1.05rem; font-weight: 600; text-decoration: none;
     color: var(--text-primary, #222); width: fit-content; max-width: 100%;
 }
-.wlext-maker-name:hover { color: var(--accent, #007acc); }
+.wlext-maker-name:hover { color: var(--accent-text, #007acc); }
 .wlext-maker-furi { font-size: 0.75rem; font-weight: normal; color: var(--text-secondary, #888); margin-left: 0.4rem; }
 .wlext-maker-catch { font-size: 0.8rem; color: var(--text-secondary, #888); cursor: text; min-height: 1.15rem; }
 .wlext-maker-catch.empty { opacity: 0.45; }
@@ -849,13 +895,13 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     font-size: 0.75rem; padding: 0.12rem 0.55rem; border-radius: 0.8rem; text-decoration: none;
     background: var(--bg-hover, #ececec); color: var(--text-primary, #222);
 }
-.wlext-maker-tag:hover { background: var(--accent, #007acc); color: #fff; }
+.wlext-maker-tag:hover { background: var(--accent-solid, #007acc); color: #fff; }
 .wlext-maker-labels { font-size: 0.8rem; }
 .wlext-maker-labels > summary { cursor: pointer; color: var(--text-secondary, #888); width: fit-content; }
-.wlext-maker-labels > summary:hover { color: var(--accent, #007acc); }
+.wlext-maker-labels > summary:hover { color: var(--accent-text, #007acc); }
 .wlext-maker-label-list { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; padding: 0.4rem 0 0 1rem; }
 .wlext-maker-label { font-size: 0.78rem; color: var(--text-primary, #222); text-decoration: none; }
-.wlext-maker-label:hover { color: var(--accent, #007acc); text-decoration: underline; }
+.wlext-maker-label:hover { color: var(--accent-text, #007acc); text-decoration: underline; }
 /* 「レーベルなし」は実在のレーベルではないので、控えめな色で末尾に置く */
 .wlext-maker-label.none { color: var(--text-secondary, #888); }
 .wlext-maker-side {
@@ -879,7 +925,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     font-size: 0.85rem; font-weight: 700; white-space: nowrap;
     color: var(--text-primary, #222); text-decoration: none;
 }
-.wlext-maker-site:hover { color: var(--accent, #007acc); text-decoration: underline; }
+.wlext-maker-site:hover { color: var(--accent-text, #007acc); text-decoration: underline; }
 .wlext-maker-readonly {
     padding: 0.45rem 0.6rem; border-radius: 0.35rem;
     background: var(--bg-secondary, #f4f4f4); font-size: 0.9rem; word-break: break-all;
@@ -900,8 +946,8 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     background: var(--bg-secondary, #fafafa); color: var(--text-primary, #222);
     border: 1px solid var(--border-primary, #ccc);
 }
-.wlext-facets-btn:hover { border-color: var(--accent, #007acc); color: var(--accent, #007acc); }
-.wlext-facets-btn.on { background: var(--accent, #007acc); color: #fff; border-color: var(--accent, #007acc); }
+.wlext-facets-btn:hover { border-color: var(--accent, #007acc); color: var(--accent-text, #007acc); }
+.wlext-facets-btn.on { background: var(--accent-solid, #007acc); color: #fff; border-color: var(--accent-solid, #007acc); }
 /* 狭い画面で開いたときだけ出す背景(タップで閉じる) */
 .wlext-facets-backdrop { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 505; background: rgba(0, 0, 0, 0.35); }
 
@@ -929,7 +975,7 @@ body.wlext-facets-open .wlext-facets { display: flex; }
     font-size: 0.82rem; color: var(--text-primary, #222);
 }
 .wlext-facet-item:hover { background: var(--bg-hover, #ececec); }
-.wlext-facet-item.active { background: var(--accent, #007acc); color: #fff; }
+.wlext-facet-item.active { background: var(--accent-solid, #007acc); color: #fff; }
 .wlext-facet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wlext-facet-item.none:not(.active) .wlext-facet-name { color: var(--text-secondary, #888); font-style: italic; }
 .wlext-facet-count { flex-shrink: 0; font-size: 0.72rem; color: var(--text-secondary, #888); font-variant-numeric: tabular-nums; }
@@ -938,7 +984,7 @@ body.wlext-facets-open .wlext-facets { display: flex; }
 .wlext-facet-range { padding-bottom: 0.9rem; }
 .wlext-facet-range-value {
     text-align: center; margin: 0.1rem 0 0.7rem;
-    font-size: 0.9rem; font-weight: 700; color: var(--accent, #007acc);
+    font-size: 0.9rem; font-weight: 700; color: var(--accent-text, #007acc);
 }
 .wlext-facet-track { position: relative; height: 18px; margin: 0 12px; cursor: pointer; touch-action: none; }
 .wlext-facet-track::before {
@@ -961,7 +1007,7 @@ body.wlext-facets-open .wlext-facets { display: flex; }
 .wlext-facet-rest.open { display: block; }
 .wlext-facet-more {
     padding: 0.3rem 0.45rem; font-size: 0.75rem; cursor: pointer;
-    color: var(--accent, #007acc);
+    color: var(--accent-text, #007acc);
 }
 .wlext-facet-more:hover { text-decoration: underline; }
 /* 狭い画面では一覧を押し出さず、上に重ねて出す */
@@ -1049,12 +1095,12 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     font-size: 0.8rem; color: var(--text-secondary, #888); text-decoration: none;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.wlext-card-meta .wlext-card-series:hover { color: var(--accent, #007acc); text-decoration: underline; }
+.wlext-card-meta .wlext-card-series:hover { color: var(--accent-text, #007acc); text-decoration: underline; }
 /* ジャンル (リスト表示のタグ行の先頭。動画ページのジャンルと同じチップ) と タグとの区切り */
 .wlext-tagrow .wlext-list-genre { flex-shrink: 0; white-space: nowrap; text-decoration: none; font-size: 10px; padding: 2px 6px; } /* 高さはタグバッジに合わせる */
 .wlext-tagrow .wlext-tagsep { flex-shrink: 0; align-self: center; color: var(--text-secondary, #888); opacity: 0.6; }
 .wlext-card-performer { color: inherit; text-decoration: none; }
-.wlext-card-performer:hover { color: var(--accent, #007acc); text-decoration: underline; }
+.wlext-card-performer:hover { color: var(--accent-text, #007acc); text-decoration: underline; }
 
 /* ---- ブックマーク ボタン ---- */
 .wlext-bm-btn {
@@ -1063,8 +1109,8 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     display: inline-flex; align-items: center; justify-content: center;
     width: 18px; height: 18px; flex-shrink: 0; vertical-align: middle;
 }
-.wlext-bm-btn:hover { color: var(--accent, #007acc); }
-.wlext-bm-btn.on { color: var(--accent, #007acc); }
+.wlext-bm-btn:hover { color: var(--accent-text, #007acc); }
+.wlext-bm-btn.on { color: var(--accent-text, #007acc); }
 .wlext-bm-watch {
     width: 24px; height: 24px; margin-left: 0.5rem; vertical-align: middle;
 }
@@ -1075,14 +1121,14 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     right: 12.5rem;
     width: 3rem; height: 3rem;
     border-radius: 50%;
-    background-color: var(--accent, #007acc);
+    background-color: var(--accent-solid, #007acc);
     color: #fff;
     opacity: 0.7;
     padding: 0.7rem;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
     z-index: 100;
 }
-.wlext-bm-btn.wlext-bm-fab:hover { opacity: 1; color: #fff; background-color: var(--accent, #007acc); }
+.wlext-bm-btn.wlext-bm-fab:hover { opacity: 1; color: #fff; background-color: var(--accent-solid, #007acc); }
 .wlext-bm-btn.wlext-bm-fab.on { color: #fff; }
 
 /* ---- ブックマーク フォルダ選択ダイアログ ---- */
@@ -1097,7 +1143,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 }
 .wlext-bm-dlg-item:hover { background: var(--bg-hover, #eee); }
 .wlext-bm-dlg-item.on { border-color: var(--accent, #007acc); background: var(--accent-light, rgba(0,122,204,0.08)); }
-.wlext-bm-dlg-item .chk { color: var(--accent, #007acc); font-weight: bold; }
+.wlext-bm-dlg-item .chk { color: var(--accent-text, #007acc); font-weight: bold; }
 
 /* ---- ブックマークページ フォルダ操作 ---- */
 .wlext-bm-actions { display: flex; gap: 0.8rem; font-size: 0.75rem; margin-top: 0.1rem; }
@@ -1123,8 +1169,8 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     box-shadow: 0 4px 10px rgba(0,0,0,0.25); opacity: 0.92;
 }
 .wlext-sel-fab:hover { opacity: 1; }
-.wlext-sel-mode-btn.active { background: var(--accent, #007acc); color: #fff; border-color: transparent; }
-.wlext-sel-menu-btn { position: relative; background: var(--accent, #007acc); color: #fff; border-color: transparent; }
+.wlext-sel-mode-btn.active { background: var(--accent-solid, #007acc); color: #fff; border-color: transparent; }
+.wlext-sel-menu-btn { position: relative; background: var(--accent-solid, #007acc); color: #fff; border-color: transparent; }
 .wlext-sel-menu-btn::after {
     content: attr(data-count); position: absolute; top: -4px; right: -4px;
     background: var(--status-error, #e51400); color: #fff; font-size: 0.7rem; font-weight: bold;
@@ -1141,7 +1187,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 1px 3px rgba(0,0,0,0.4); pointer-events: none;
 }
-.wlext-sel-badge.on { background: var(--accent, #007acc); border-color: #fff; }
+.wlext-sel-badge.on { background: var(--accent-solid, #007acc); border-color: #fff; }
 /* 選択中カードの強調 */
 .wlext-sel-on { outline: 3px solid var(--accent, #007acc); outline-offset: -3px; border-radius: 0.4rem; }
 
@@ -1162,7 +1208,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 .wlext-sel-menu-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.95rem; cursor: pointer; font-size: 0.9rem; }
 .wlext-sel-menu-item:hover { background: var(--bg-hover, #eee); }
 .wlext-sel-menu-item .wlext-ico { flex-shrink: 0; color: var(--text-secondary, #888); }
-.wlext-sel-menu-item:hover .wlext-ico { color: var(--accent, #007acc); }
+.wlext-sel-menu-item:hover .wlext-ico { color: var(--accent-text, #007acc); }
 .wlext-sel-menu-item.danger { color: var(--status-error, #e51400); border-top: 1px solid var(--border-primary, #eee); }
 .wlext-sel-menu-item.danger:hover { background: rgba(229,20,0,0.1); }
 .wlext-sel-menu-item.danger .wlext-ico, .wlext-sel-menu-item.danger:hover .wlext-ico { color: inherit; }
@@ -1189,7 +1235,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 /* ---- 検索画面の「この条件を保存」と、管理画面の「保存した検索」(ExtSavedSearch.jsx / ExtSettingsSections.jsx) ---- */
 .wlext-savesearch-btn { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.2rem; padding: 0.15rem 0.6rem; font-size: 0.75rem; border-radius: 999px;
     border: 1px solid var(--border-color, #ddd); background: transparent; color: var(--text-secondary, #888); cursor: pointer; }
-.wlext-savesearch-btn:hover { color: var(--accent, #007acc); border-color: var(--accent, #007acc); }
+.wlext-savesearch-btn:hover { color: var(--accent-text, #007acc); border-color: var(--accent, #007acc); }
 .wlext-saved-row { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
 .wlext-saved-row .wlext-input { width: 14rem; flex-shrink: 0; }
 .wlext-saved-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--text-secondary, #888); }
@@ -1207,7 +1253,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 }
 .wlext-home-edit { margin: -0.5rem 0 2rem; text-align: right; }
 .wlext-home-edit a { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--text-secondary, #888); text-decoration: none; }
-.wlext-home-edit a:hover { color: var(--accent, #007acc); }
+.wlext-home-edit a:hover { color: var(--accent-text, #007acc); }
 
 /* ---- 動画情報の一括取得 (ExtMetaSearch.jsx の BulkMetaFetchDialog) ---- */
 .wlext-bulkfetch-keys { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0.6rem 0 0.2rem; padding: 0.5rem 0.7rem; border: 1px solid var(--border-primary, #ccc); border-radius: 6px; }
@@ -1226,7 +1272,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 .wlext-bulkfetch-list:has(.wlext-bulkfetch-cands) { max-height: min(28rem, 60vh); }
 .wlext-bulkfetch-pick {
     flex-shrink: 0; margin-left: auto; padding: 0 0.6rem; font-size: 0.75rem; line-height: 1.6; cursor: pointer;
-    background: transparent; color: var(--accent, #007acc); border: 1px solid var(--accent, #007acc); border-radius: 999px;
+    background: transparent; color: var(--accent-text, #007acc); border: 1px solid var(--accent, #007acc); border-radius: 999px;
 }
 .wlext-bulkfetch-pick:hover { background: var(--bg-hover, #eee); }
 .wlext-bulkfetch-list > .wlext-bulkfetch-cands { flex-direction: column; gap: 0.4rem; white-space: normal; margin: 0.2rem 0 0.6rem 1rem; }
@@ -1236,7 +1282,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 /* 1本ずつの検索の候補で、品番の末尾の英字まで合ったもの (v3.15.1) */
 .wlext-dmm-best {
     display: inline-block; margin-right: 0.4rem; padding: 0 0.4rem; font-size: 0.68rem; vertical-align: middle;
-    border: 1px solid var(--accent, #007acc); border-radius: 3px; color: var(--accent, #007acc);
+    border: 1px solid var(--accent, #007acc); border-radius: 3px; color: var(--accent-text, #007acc);
 }
 
 /* ファイル名の変更 (v3.12.0。ExtRename.jsx と、動画ページの「動画ファイル名」の行のボタン ExtWatchMeta.jsx) */
@@ -1263,17 +1309,17 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     background: var(--bg-modal, #fff); color: var(--text-primary, #222);
     border: 1px solid var(--border-primary, #ccc); border-radius: 999px; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
 }
-.wlext-pick-btn:hover { color: var(--accent, #007acc); border-color: var(--accent, #007acc); }
+.wlext-pick-btn:hover { color: var(--accent-text, #007acc); border-color: var(--accent, #007acc); }
 /* 動画ファイル名の空白で区切った語 */
 .wlext-fword { cursor: pointer; border-radius: 3px; }
-.wlext-fword:hover { background: var(--bg-hover, #eee); color: var(--accent, #007acc); }
-.wlext-fword.on { color: var(--accent, #007acc); box-shadow: inset 0 -2px 0 var(--accent, #007acc); }
+.wlext-fword:hover { background: var(--bg-hover, #eee); color: var(--accent-text, #007acc); }
+.wlext-fword.on { color: var(--accent-text, #007acc); box-shadow: inset 0 -2px 0 var(--accent, #007acc); }
 /* 検索欄の右の貼り付け (右上に語の数) */
 .wlext-paste-btn { position: relative; }
 .wlext-paste-btn .wlext-ico { width: 20px; height: 20px; display: block; }
 .wlext-paste-count {
     position: absolute; top: -3px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
-    border-radius: 8px; background: var(--accent, #007acc); color: #fff; font-size: 0.65rem; line-height: 16px; text-align: center;
+    border-radius: 8px; background: var(--accent-solid, #007acc); color: #fff; font-size: 0.65rem; line-height: 16px; text-align: center;
 }
 
 /* ---- 次のパートの自動再生 (ExtWatchParts.jsx の ExtAutoNext。プレイヤーの枠の右下、下のコントロール行の上) ---- */
@@ -1320,7 +1366,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     background-color: transparent; color: var(--text-primary, #222); cursor: pointer;
     border: none; padding: 0.25rem; transition: opacity 0.1s;
 }
-.wlext-action:hover { color: var(--accent, #007acc); }
+.wlext-action:hover { color: var(--accent-text, #007acc); }
 .wlext-action:active { opacity: 0.5; }
 
 /* メニュー(ハンバーガー)ボタン: 本家設定リンク .s1omeqqo の見た目を踏襲 */
@@ -1329,7 +1375,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     background: transparent; border: none; cursor: pointer; padding: 0.25rem;
     color: var(--text-primary, #222); transition: all 0.2s;
 }
-.wlext-menu-btn:hover { color: var(--accent, #007acc); }
+.wlext-menu-btn:hover { color: var(--accent-text, #007acc); }
 .wlext-menu-btn:active { opacity: 0.5; }
 /* 本家ヘッダーに差し込んだ場合、狭幅でも操作欄(メニュー)を表示する
    (本家は max-width:600px で操作欄を隠すため、メニューを使えるよう上書き) */
@@ -1347,14 +1393,14 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     display: flex; align-items: center; gap: 0.7rem;
     padding: 0.6rem 0.95rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary, #222);
 }
-.wlext-navmenu-item:hover { background: var(--bg-hover, #eee); color: var(--accent, #007acc); }
+.wlext-navmenu-item:hover { background: var(--bg-hover, #eee); color: var(--accent-text, #007acc); }
 .wlext-navmenu-item .wlext-ico { flex-shrink: 0; color: var(--text-secondary, #888); }
-.wlext-navmenu-item:hover .wlext-ico { color: var(--accent, #007acc); }
+.wlext-navmenu-item:hover .wlext-ico { color: var(--accent-text, #007acc); }
 .wlext-navmenu-sep { height: 1px; background: var(--border-primary, #e4e4e4); margin: 0.3rem 0; }
 
 /* ---- 検索ヘルプ (？ボタン + ポップオーバー) ---- */
 .wlext-help-btn { color: var(--text-primary, #222); padding: 0.25rem; }
-.wlext-help-btn:hover { color: var(--accent, #007acc); }
+.wlext-help-btn:hover { color: var(--accent-text, #007acc); }
 .wlext-help-btn .wlext-ico { width: 20px; height: 20px; display: block; }
 .wlext-help-pop {
     position: fixed; z-index: 6100; display: none;
@@ -1367,7 +1413,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 }
 .wlext-help-pop .wlext-help-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 0.4rem; }
 .wlext-help-pop h4 {
-    margin: 0.85rem 0 0.35rem; font-size: 0.85rem; color: var(--accent, #007acc);
+    margin: 0.85rem 0 0.35rem; font-size: 0.85rem; color: var(--accent-text, #007acc);
     border-bottom: 1px solid var(--border-primary, #eee); padding-bottom: 0.2rem;
 }
 .wlext-help-row { display: flex; gap: 0.6rem; padding: 0.18rem 0; align-items: baseline; }
@@ -1388,7 +1434,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     background: transparent; color: var(--text-secondary, #666);
     font-size: 0.78rem; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
-.wlext-libpill:hover { color: var(--accent, #007acc); border-color: var(--accent, #007acc); }
+.wlext-libpill:hover { color: var(--accent-text, #007acc); border-color: var(--accent, #007acc); }
 .wlext-libpill .wlext-ico { flex-shrink: 0; }
 .wlext-libpill-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* スマホ: 検索欄を細らせないよう、アイコンを外して名前だけにする */
@@ -1399,7 +1445,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 .wlext-lib-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wlext-lib-menu-count { font-size: 0.75rem; color: var(--text-secondary, #888); }
 .wlext-lib-current { font-weight: 700; }
-.wlext-lib-current .wlext-ico { color: var(--accent, #007acc); }
+.wlext-lib-current .wlext-ico { color: var(--accent-text, #007acc); }
 /* 切り替え中 / 切り替わった後の読み直し */
 .wlext-lib-overlay {
     position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center;
@@ -1427,7 +1473,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     font-size: 0.7rem; font-weight: 400; padding: 0.05rem 0.45rem; border-radius: 999px;
     border: 1px solid var(--border-primary, #ccc); color: var(--text-secondary, #777);
 }
-.wlext-lib-badge-active { border-color: var(--accent, #007acc); color: var(--accent, #007acc); }
+.wlext-lib-badge-active { border-color: var(--accent, #007acc); color: var(--accent-text, #007acc); }
 .wlext-lib-badge-warn { border-color: var(--status-error, #e51400); color: var(--status-error, #e51400); }
 .wlext-lib-h4 { margin: 1rem 0 0.4rem; font-size: 0.9rem; }
 .wlext-lib-form { flex-wrap: wrap; margin-bottom: 0.5rem; }
@@ -1446,7 +1492,7 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
     font-size: 11px; font-weight: bold; line-height: 1.3;
     cursor: pointer;
 }
-.wlext-group-badge:hover { background: var(--accent, #007acc); }
+.wlext-group-badge:hover { background: var(--accent-solid, #007acc); }
 a:has(> .wlext-sel-badge) .wlext-group-badge { left: 34px; }
 .poster .wlext-group-badge { top: auto; bottom: 34px; left: 4px; }
 /* 左上に「N本」やポスター表示の評価の行があるカードのミュートボタンは、VideoList.jsx がその下へずらす */
@@ -1479,7 +1525,7 @@ a:has(> .wlext-sel-badge) .wlext-group-badge { left: 34px; }
 .wlext-vrow-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.75rem; color: var(--text-secondary, #888); }
 .wlext-vrow-sub .wlext-rating { margin: 0; }
 .wlext-vrow-sub .wlext-star { font-size: 0.8rem; }
-.wlext-vrow-note { color: var(--accent, #007acc); font-weight: bold; }
+.wlext-vrow-note { color: var(--accent-text, #007acc); font-weight: bold; }
 
 /* ---- 動画ページの標準モード (本体の ExtStandard.jsx。右欄の一覧は ExtVideoRow.jsx) ---- */
 /* 本家の要素は動かさず、右欄の位置へ重ねる。右欄に出すのは選んでいる項目(data-wlext-tab)の1つだけ */
@@ -1537,7 +1583,7 @@ body.wlext-std:not([data-wlext-tab="images"]) [data-wlext-std="imagelist-loading
    オン・オフのボタンも PiP と同じ 640px 以下。
    スマホのオン・オフはプレイヤー設定の「連続再生」。自動で進むときの秒読みの画面とメディアキーはそのまま使える */
 .wlext-queue-btn { align-items: center; gap: 0.3rem; }
-.wlext-queue-btn.on { color: var(--accent); }
+.wlext-queue-btn.on { color: var(--accent-text); }
 .wlext-queue-count { font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wlext-queue-nav:disabled { opacity: 0.35; cursor: default; }
 @media (max-width: 680px) { .wlext-queue-nav, .wlext-queue-count { display: none !important; } }
@@ -1567,7 +1613,7 @@ body.wlext-std .wlext-std-head {
     font-size: 0.8rem; font-weight: bold; color: var(--text-primary, #eee); background: var(--bg-tertiary, rgba(127, 127, 127, 0.18));
 }
 .wlext-std-chip:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.25)); }
-.wlext-std-chip.active { background: var(--accent, #007acc); color: #fff; }
+.wlext-std-chip.active { background: var(--accent-solid, #007acc); color: #fff; }
 .wlext-std-sec { margin: 10px 0 6px; font-size: 0.85rem; font-weight: bold; color: var(--text-secondary, #999); }
 .wlext-std-sec:first-child { margin-top: 2px; }
 .wlext-std-sec-n { font-weight: normal; margin-left: 2px; }
@@ -1617,4 +1663,18 @@ body.wlext-std .wlext-cover-card img { height: auto; }
     white-space: nowrap;
     user-select: none;
 }
-.wlext-title-url:hover { color: var(--accent, #007acc); border-color: var(--accent, #007acc); }
+.wlext-title-url:hover { color: var(--accent-text, #007acc); border-color: var(--accent, #007acc); }
+
+/* ---- タッチ操作 (v3.21.0。mobile-native / ui-ux-pro-max) ---- */
+@media (pointer: coarse) {
+    /* 入力欄は 16px。iPhone の Safari は 16px 未満の欄に触れると画面を拡大し、戻さないと元の大きさにならない。
+       拡大を止める maximum-scale は使わない (利用者の拡大まで止まる)。本体の Linaria の大きさにも勝つよう !important */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+    textarea, select { font-size: 16px !important; }
+    /* 小さい部品は、見た目と並びはそのままで、押せる範囲だけを約 44px に広げる (カードのブックマークは 18px、「もっと見る」は 19px、メーカーのタグは 21px の高さ) */
+    .wlext-bm-btn:not(.wlext-bm-fab), .wlext-facet-more, .wlext-maker-tag, .wlext-filterchips .x { position: relative; }
+    .wlext-bm-btn:not(.wlext-bm-fab)::after { content: ''; position: absolute; inset: -13px; }
+    .wlext-card-meta.wlext-card-meta-poster .wlext-bm-btn::after { inset: -16px; }
+    .wlext-facet-more::after, .wlext-maker-tag::after { content: ''; position: absolute; inset: -13px -4px; }
+    .wlext-filterchips .x::after { content: ''; position: absolute; inset: -14px -10px; }
+}

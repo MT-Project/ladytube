@@ -3,7 +3,7 @@
 // 絞り込み: タグ / 別名・氏名が重複する出演者 / このライブラリに出演作がある出演者 (ライブラリが複数あるときだけ。既定でオン)。
 // v3.2.1 までは拡張の server/ext/public/performerlist.js。見た目は拡張のときと同じ womanlive-ext.css のクラス。
 import { useEffect, useState } from 'react';
-import { ExtListCard, ExtListFabs, ExtListPage, ExtPageTitle, ExtSortRow } from '../components/ExtListParts';
+import { ExtListCard, ExtListFabs, ExtListPage, ExtNameFilter, ExtPageTitle, ExtSortRow } from '../components/ExtListParts';
 import { ExtStars } from '../components/ExtCardParts';
 import { Icon } from '../components/ExtIcon';
 import { storedSort, parseYmd } from '../utils/formatters';
@@ -13,6 +13,7 @@ import { currentLibrary } from '../utils/library';
 import { ExtConfirm } from '../components/ExtDialog';
 import { openExtDialog } from '../utils/extDialog';
 import { nameCompare } from '../utils/namekey';
+import { useNameFilter } from '../utils/nameFilter';
 
 const SORTS = [
     ['rating', '評価', 'desc'], ['videoCount', '出演数', 'desc'], ['furigana', 'ふりがな', 'asc'], ['height', '身長', 'asc'], ['weight', '体重', 'asc'],
@@ -125,6 +126,7 @@ export default function PerformersPage() {
     const [tag, setTag] = useState('');
     const [dupOnly, setDupOnly] = useState(false);
     const [hereOnly, setHereOnly] = useState(multiLib);
+    const f = useNameFilter();
     const [mode, setMode] = useState(false);
     const [selected, setSelected] = useState(() => new Map());
     const sel = { mode, setMode, selected, setSelected };
@@ -137,12 +139,14 @@ export default function PerformersPage() {
     if (!all) return <ExtListPage title="出演者一覧"><div style={muted}>読み込み中...</div></ExtListPage>;
 
     const allTags = [...new Set(all.flatMap(p => p.tags))].sort(nameCompare);
-    const list = all.filter(p => (!tag || p.tags.includes(tag)) && (!dupOnly || p.dup) && (!hereOnly || p.videoCount > 0)).sort(compare(order));
+    const base = all.filter(p => (!tag || p.tags.includes(tag)) && (!dupOnly || p.dup) && (!hereOnly || p.videoCount > 0));
+    const list = base.filter(p => f.match(p.name, p.furigana)).sort(compare(order));
     const reload = () => extApi.performersAll().then(setAll, () => { });
     return (
         <ExtListPage title="出演者一覧">
             <ExtPageTitle icon="users" text={'出演者一覧（' + all.length + '名）'} />
             <div className="wlext-plist-controls">
+                <ExtNameFilter f={f} placeholder="名前・ふりがな" shown={list.length} total={base.length} unit="名" />
                 <ExtSortRow defs={SORTS} order={order} onChange={setOrder} storeKey={STORE} />
                 <div className="wlext-plist-sortrow">
                     <span className="wlext-plist-ctl-label">絞り込み:</span>

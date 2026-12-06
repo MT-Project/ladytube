@@ -10,6 +10,7 @@ import { useUI } from '../contexts/UIContext';
 import { ExtHelpButton, ExtMenuButton } from './ExtNavParts';
 import { ExtLibraryPill } from './ExtLibraryPill';
 import { ExtPasteWords } from './ExtSearchWords';
+import { pressable } from '../utils/pressable';
 
 // Linaria styles
 const styles = {
@@ -43,7 +44,7 @@ const styles = {
         font-weight: bold;
         text-decoration: none;
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
     `,
     logoText: css`
@@ -58,7 +59,7 @@ const styles = {
         justify-content: center;
         color: ${theme.colors.text.primary};
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
         @media (max-width: 600px) {
             display: flex;
@@ -163,7 +164,7 @@ const styles = {
         cursor: pointer;
         &:hover {
             border-color: ${theme.colors.border.focus};
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
     `,
     actionIcon: css`
@@ -177,7 +178,7 @@ const styles = {
         border: none;
         padding: 0.25rem;
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
         &:active {
             opacity: 0.5;
@@ -206,7 +207,7 @@ const styles = {
         color: ${theme.colors.text.primary};
         text-decoration: none;
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
         &:active {
             opacity: 0.5;
@@ -366,9 +367,10 @@ export default function Navbar() {
                         )}
                     </div>
                     <div
-                        onClick={submitSearch}
+                        onClick={submitSearch} {...pressable()}
                         className={`${styles.actionIcon} ${styles.searchIconBtn}`}
                         title="検索"
+                        aria-label="検索"
                     >
                         <Search size={20} strokeWidth={2} />
                     </div>

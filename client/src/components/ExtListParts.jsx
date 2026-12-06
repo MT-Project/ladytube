@@ -1,6 +1,6 @@
 // LadyTube: 拡張から本体へ移した一覧のページ (シリーズ一覧など) の共通の部品。
 // 中身の見た目は拡張のページと同じ womanlive-ext.css のクラス (.wlext-pp-container・.wlext-plist-*)。ヘッダーは本体の Navbar。
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { css } from '@linaria/core';
@@ -12,6 +12,7 @@ import { extSend } from '../services/extApi';
 import { closeExtDialog, extDialogSnapshot, openExtDialog } from '../utils/extDialog';
 import { theme } from '../theme';
 import { toast } from '../utils/toast';
+import { pressable } from '../utils/pressable';
 
 const page = css`
     min-height: 100vh;
@@ -39,7 +40,23 @@ export function ExtPageTitle({ icon, text }) {
     return <h2 className="wlext-relcal-title"><Icon name={icon} size={20} /><span>{text}</span></h2>;
 }
 
-// 選択モード: ページが sel = { mode, setMode, selected, setSelected } を持ち (selected は Map: 削除対象の値 -> 表示名)、
+// 「名前で絞る」欄 (v3.21.0)。f は utils/nameFilter.js の useNameFilter() の戻り値。絞っているときは「表示 / 全部」の件数を横に出す
+// (shown = 絞ったあとの数、total = 絞る前の数、unit = 「件」「名」)。Esc で空にする
+export function ExtNameFilter({ f, placeholder, shown, total, unit }) {
+    const id = useId();
+    return (
+        <div className="wlext-plist-sortrow">
+            <label className="wlext-plist-ctl-label" htmlFor={id}>名前で絞る:</label>
+            <input id={id} type="search" className="wlext-input wlext-plist-namefilter" placeholder={placeholder}
+                autoComplete="off" spellCheck={false} value={f.text}
+                onChange={(e) => f.setText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape' && f.text) { e.preventDefault(); f.setText(''); } }} />
+            <span className="wlext-plist-ctl-label" role="status">{f.active ? shown + ' / ' + total + unit : ''}</span>
+        </div>
+    );
+}
+
+// 選択モード: ページが sel ={ mode, setMode, selected, setSelected } を持ち (selected は Map: 削除対象の値 -> 表示名)、
 // カードの ExtListCard と丸ボタンの ExtListFabs に渡す (拡張の一覧のページの WL.listSelect と同じ動き)。
 
 // 一覧のカード。押すと to へ (中クリック・Ctrl+クリックは新しいタブ)。選択モード中は押すと選択を切り替え、左上に印を置く
@@ -105,11 +122,11 @@ function ListMenu({ kind, kindLabel, extraItems, selected, onClose }) {
             <div className="wlext-sel-menu">
                 <div className="wlext-sel-menu-head">{selected.size + '件を一括操作'}</div>
                 {(extraItems || []).map(it => (
-                    <div key={it.label} className="wlext-sel-menu-item" onClick={() => { onClose(); it.run(selected); }}>
+                    <div key={it.label} className="wlext-sel-menu-item" onClick={() => { onClose(); it.run(selected); }} {...pressable()}>
                         <Icon name={it.icon} size={15} /><span>{it.label}</span>
                     </div>
                 ))}
-                <div className="wlext-sel-menu-item danger" onClick={() => { onClose(); openExtDialog(ListDeleteDialog, { kind, kindLabel, selected }); }}>
+                <div className="wlext-sel-menu-item danger" onClick={() => { onClose(); openExtDialog(ListDeleteDialog, { kind, kindLabel, selected }); }} {...pressable()}>
                     <Icon name="trash" size={15} /><span>{kindLabel + 'の削除'}</span>
                 </div>
             </div>
@@ -153,7 +170,7 @@ export function ExtViewToggle({ view, onChange, storeKey }) {
                 <div key={key} className={'wlext-plist-sortbtn wlext-plist-viewbtn' + (view === key ? ' active' : '')} onClick={() => {
                     if (storeKey) { try { localStorage.setItem(storeKey, key); } catch { /* 保存できなくても切り替える */ } }
                     onChange(key);
-                }}>
+                }} {...pressable(view === key)}>
                     <Icon name={icon} size={14} /><span>{label}</span>
                 </div>
             ))}
@@ -175,7 +192,7 @@ export function ExtSortRow({ defs, order, onChange, storeKey }) {
                     onChange(next);
                 };
                 return (
-                    <div key={key} className={'wlext-plist-sortbtn' + (active ? ' active' : '')} onClick={choose}>
+                    <div key={key} className={'wlext-plist-sortbtn' + (active ? ' active' : '')} onClick={choose} {...pressable(active)}>
                         {label + (active ? (order.dir === 'asc' ? ' ↑' : ' ↓') : '')}
                     </div>
                 );

@@ -7,7 +7,7 @@
 //    本体の項目と同じ見た目にするため、クラス名は SettingsPage から受け取る (以前は隠した本体の欄から借りていた)。
 //  ・ExtSettingsNav: 左上の「設定項目」ボタンで開閉するサイドメニュー。項目を押すとその位置へ移る。
 //    見た目は検索の絞り込み (ExtFacets.jsx) と同じ womanlive-ext.css の .wlext-facets* と、body の wlext-setnav-on / wlext-setnav-open。
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Tag } from 'lucide-react';
 import { Icon } from './ExtIcon';
@@ -17,6 +17,7 @@ import { ExtConfirm } from './ExtDialog';
 import { openExtDialog } from '../utils/extDialog';
 import { ExtBackupSettings, ExtBrowserSettings, ExtCoverSettings, ExtDmmSettings, ExtFileRuleSettings, ExtHomeSettings, ExtMaintenanceSettings, ExtRelatedSettings, ExtSavedSearchSettings, ExtTagRuleSettings } from './ExtSettingsSections';
 import { toast } from '../utils/toast';
+import { pressable } from '../utils/pressable';
 import { extApi } from '../services/extApi';
 
 const SECTIONS = { library: ExtLibrarySettings, cover: ExtCoverSettings, browser: ExtBrowserSettings, dmm: ExtDmmSettings, fileRule: ExtFileRuleSettings, tagRule: ExtTagRuleSettings, related: ExtRelatedSettings, home: ExtHomeSettings, savedSearch: ExtSavedSearchSettings, maintenance: ExtMaintenanceSettings, backup: ExtBackupSettings };
@@ -30,7 +31,7 @@ export function ExtSettingsSection({ name }) {
 export function ExtMetaReplace({ cls }) {
     const [kinds, setKinds] = useState([]);
     const [label, setLabel] = useState('');
-    const selRef = useRef(null), beforeRef = useRef(null), afterRef = useRef(null);
+    const selRef = useRef(null), beforeRef = useRef(null), afterRef = useRef(null), id = useId();
     useEffect(() => {
         fetch('/ext/api/metadata/replace-kinds').then(r => (r.ok ? r.json() : [])).then(k => {
             const list = Array.isArray(k) ? k : [];
@@ -71,13 +72,13 @@ export function ExtMetaReplace({ cls }) {
             <div className={cls.box}>
                 <p className={cls.desc}>すでに設定済みのメタデータを置換します。(タグ等はプリセット側も変更されます)</p>
                 <div className="wlext-field">
-                    <label>置換するメタデータ</label>
-                    <select ref={selRef} className={cls.input} style={{ marginBottom: '0.5rem' }} onChange={() => setLabel(selectedLabel())}>
+                    <label htmlFor={id + 'k'}>置換するメタデータ</label>
+                    <select id={id + 'k'} ref={selRef} className={cls.input} style={{ marginBottom: '0.5rem' }} onChange={() => setLabel(selectedLabel())}>
                         {kinds.map(k => <option key={k.key} value={k.key}>{k.label}</option>)}
                     </select>
                 </div>
-                <div className="wlext-field"><input ref={beforeRef} className={cls.input} type="text" spellCheck="false" placeholder={ph('置換対象')} /></div>
-                <div className="wlext-field"><input ref={afterRef} className={cls.input} type="text" spellCheck="false" placeholder={ph('置換後')} /></div>
+                <div className="wlext-field"><label htmlFor={id + 'b'}>置換対象</label><input id={id + 'b'} ref={beforeRef} className={cls.input} type="text" spellCheck="false" placeholder={ph('置換対象')} /></div>
+                <div className="wlext-field"><label htmlFor={id + 'a'}>置換後</label><input id={id + 'a'} ref={afterRef} className={cls.input} type="text" spellCheck="false" placeholder={ph('置換後')} /></div>
                 <div className="wlext-inline"><button className={cls.button} onClick={run}>置換</button></div>
             </div>
         </div>
@@ -161,7 +162,7 @@ export function ExtSettingsNav({ containerRef, headerRef }) {
     return createPortal(
         <>
             <div ref={backdropRef} className="wlext-facets-backdrop" onClick={() => toggle(false)} />
-            <div ref={btnRef} className={'wlext-facets-btn' + (open ? ' on' : '')} title="設定項目メニューの開閉" onClick={() => toggle(!open)}>
+            <div ref={btnRef} className={'wlext-facets-btn' + (open ? ' on' : '')} title="設定項目メニューの開閉" onClick={() => toggle(!open)} {...pressable()} aria-expanded={open}>
                 <Icon name="menu" size={15} /><span>設定項目</span>
             </div>
             {open && (
@@ -169,7 +170,7 @@ export function ExtSettingsNav({ containerRef, headerRef }) {
                     <div className="wlext-facets-body">
                         {!list.length && <div className="wlext-facets-msg">設定項目が見つかりません</div>}
                         {list.map((s, i) => (
-                            <div key={i + '|' + s.name} className="wlext-facet-item" title={s.name + ' へ移動'} onClick={() => jumpTo(s.el)}>
+                            <div key={i + '|' + s.name} className="wlext-facet-item" title={s.name + ' へ移動'} onClick={() => jumpTo(s.el)} {...pressable()}>
                                 <span className="wlext-facet-name">{s.name}</span>
                                 {s.badge && <span className="wlext-facet-count">{s.badge}</span>}
                             </div>

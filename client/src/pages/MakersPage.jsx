@@ -10,16 +10,18 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ExtListPage, ExtPageTitle, ExtSortRow } from '../components/ExtListParts';
+import { ExtListPage, ExtNameFilter, ExtPageTitle, ExtSortRow } from '../components/ExtListParts';
 import { ExtStars } from '../components/ExtCardParts';
 import { Icon } from '../components/ExtIcon';
 import { ExtDialog } from '../components/ExtDialog';
 import { openExtDialog } from '../utils/extDialog';
+import { pressable } from '../utils/pressable';
 import { storedSort, colorFor, searchToken } from '../utils/formatters';
 import { toast } from '../utils/toast';
 import { extApi } from '../services/extApi';
 import { cropDialog } from '../utils/imageDialogs';
 import { nameCompare } from '../utils/namekey';
+import { useNameFilter } from '../utils/nameFilter';
 
 const SORTS = [['name', 'メーカー名', 'asc'], ['count', '動画本数', 'desc'], ['rating', '評価', 'desc']];
 const STORE = 'wlext_sort_makers';
@@ -206,7 +208,7 @@ function MakerMenu({ anchor, m, onClose, onDone }) {
         return () => extras.forEach(x => x.remove());
     }, [anchor, m, onClose]);
     const item = (icon, label, run) => (
-        <div className="wlext-sel-menu-item" onClick={() => { onClose(); run(m, onDone); }}><Icon name={icon} size={15} /><span>{label}</span></div>
+        <div className="wlext-sel-menu-item" onClick={() => { onClose(); run(m, onDone); }} {...pressable()}><Icon name={icon} size={15} /><span>{label}</span></div>
     );
     return createPortal(
         <>
@@ -301,7 +303,7 @@ function MakerRow({ m, update, openMenu }) {
                             ? <><ExtStars value={Math.round(m.avgRating)} /><span className="wlext-series-ratingnum">{m.avgRating.toFixed(1)}</span></>
                             : <span style={{ ...muted, fontSize: '0.75rem' }}>評価なし</span>}
                     </div>
-                    <div className="wlext-maker-menu-btn" title="メーカーの操作" onClick={(e) => { e.stopPropagation(); openMenu(e.currentTarget, m); }}>⋮</div>
+                    <div className="wlext-maker-menu-btn" title="メーカーの操作" aria-label="メーカーの操作" onClick={(e) => { e.stopPropagation(); openMenu(e.currentTarget, m); }} {...pressable()}>⋮</div>
                 </div>
                 <div className="wlext-maker-links">
                     <a className="wlext-maker-site" target="_blank" rel="noopener noreferrer" title="メーカーの公式サイトを開く"
@@ -320,6 +322,7 @@ export default function MakersPage() {
     const [order, setOrder] = useState(() => storedSort(STORE, SORTS, { sort: 'count', dir: 'desc' }));
     const [menu, setMenu] = useState(null);      // ⋮ のメニュー { anchor, m }
     const closeMenu = useCallback(() => setMenu(null), []);
+    const f = useNameFilter();
 
     useEffect(() => {
         extApi.makersList().then(l => {
@@ -332,17 +335,18 @@ export default function MakersPage() {
     if (!list) return <ExtListPage title="メーカー一覧"><div style={muted}>読み込み中...</div></ExtListPage>;
 
     const updater = (name) => (patch) => setList(prev => prev.map(x => x.name === name ? { ...x, ...patch } : x));
-    const sorted = list.slice().sort(compare(order));
+    const sorted = list.filter(m => f.match(m.name, m.furigana)).sort(compare(order));
     return (
         <ExtListPage title="メーカー一覧">
             <ExtPageTitle icon="factory" text={'メーカー一覧（' + list.length + '件）'} />
             <div className="wlext-plist-controls">
+                <ExtNameFilter f={f} placeholder="メーカー名・ふりがな" shown={sorted.length} total={list.length} unit="件" />
                 <ExtSortRow defs={SORTS} order={order} onChange={setOrder} storeKey={STORE} />
             </div>
             <div className="wlext-maker-list">
                 {sorted.length
                     ? sorted.map(m => <MakerRow key={m.name} m={m} update={updater(m.name)} openMenu={(anchor, mk) => setMenu({ anchor, m: mk })} />)
-                    : <div style={muted}>メーカーが設定された動画がありません</div>}
+                    : <div style={muted}>{f.active ? '名前に合うメーカーはありません' : 'メーカーが設定された動画がありません'}</div>}
             </div>
             {menu && <MakerMenu anchor={menu.anchor} m={menu.m} onClose={closeMenu} onDone={updater(menu.m.name)} />}
         </ExtListPage>

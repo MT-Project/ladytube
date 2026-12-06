@@ -83,7 +83,7 @@ const styles = {
         color: ${theme.colors.text.secondary};
     `,
     nextBadge: css`
-        color: ${theme.colors.accent.primary};
+        color: ${theme.colors.accent.text};
     `,
     title: css`
         color: ${theme.colors.text.primary};

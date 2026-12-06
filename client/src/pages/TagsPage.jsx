@@ -6,7 +6,7 @@
 // API・切り取り・通知・プリセットの読み込みは拡張の WL.* (api.js・core.js。React より先に読まれる)
 import { Fragment, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ExtListCard, ExtListFabs, ExtListPage, ExtNameList, ExtPageTitle, ExtSortRow, ExtViewToggle } from '../components/ExtListParts';
+import { ExtListCard, ExtListFabs, ExtListPage, ExtNameFilter, ExtNameList, ExtPageTitle, ExtSortRow, ExtViewToggle } from '../components/ExtListParts';
 import { Icon } from '../components/ExtIcon';
 import { storedSort, storedView, colorFor, searchToken } from '../utils/formatters';
 import { toast } from '../utils/toast';
@@ -14,6 +14,7 @@ import { extApi } from '../services/extApi';
 import { loadVideoTagPresets, parseTagGroups } from '../utils/tagPresets';
 import { cropDialog } from '../utils/imageDialogs';
 import { nameCompare } from '../utils/namekey';
+import { useNameFilter } from '../utils/nameFilter';
 
 const SORTS = [['name', 'タグ名', 'asc'], ['count', '動画本数', 'desc'], ['preset', 'プリセット順', 'asc']];
 const STORE = 'wlext_sort_tags';
@@ -183,6 +184,7 @@ export default function TagsPage() {
     const [order, setOrder] = useState(() => storedSort(STORE, SORTS, { sort: 'name', dir: 'asc' }));
     const [view, setView] = useState(() => storedView(VIEW_STORE));
     const [editing, setEditing] = useState(null);   // サムネイルを編集中のタグ名
+    const f = useNameFilter();
     const [mode, setMode] = useState(false);
     const [selected, setSelected] = useState(() => new Map());
     const sel = { mode, setMode, selected, setSelected };
@@ -202,12 +204,15 @@ export default function TagsPage() {
     if (!list) return <ExtListPage title="タグ一覧"><div style={muted}>読み込み中...</div></ExtListPage>;
 
     const setThumb = (name, hasThumb) => setList(prev => prev.map(t => t.name === name ? { ...t, hasThumb, v: Date.now() } : t));
-    const sections = sectionsFor(list, presets, order);
+    const sections = sectionsFor(f.active ? list.filter(t => f.match(t.name)) : list, presets, order);
+    const shown = sections.reduce((n, s) => n + s.items.length, 0);
+    const none = f.active ? '名前に合うタグはありません' : 'タグが設定された動画がありません';
     const editTag = editing && list.find(t => t.name === editing);
     return (
         <ExtListPage title="タグ一覧">
             <ExtPageTitle icon="tag" text={'タグ一覧（' + list.length + '件）'} />
             <div className="wlext-plist-controls">
+                <ExtNameFilter f={f} placeholder="タグ名" shown={shown} total={list.length} unit="件" />
                 <div className="wlext-plist-ctlrow">
                     <ExtSortRow defs={SORTS} order={order} onChange={setOrder} storeKey={STORE} />
                     <ExtViewToggle view={view} onChange={setView} storeKey={VIEW_STORE} />
@@ -225,7 +230,7 @@ export default function TagsPage() {
                             }))} />
                         </Fragment>
                     ))
-                    : <div style={muted}>タグが設定された動画がありません</div>
+                    : <div style={muted}>{none}</div>
             ) : <div className="wlext-series-grid">
                 {sections.some(s => s.items.length)
                     ? sections.map((sec, i) => (
@@ -237,7 +242,7 @@ export default function TagsPage() {
                             ))}
                         </Fragment>
                     ))
-                    : <div style={muted}>タグが設定された動画がありません</div>}
+                    : <div style={muted}>{none}</div>}
             </div>}
             {editTag && <ThumbEditor tag={editTag} onClose={() => setEditing(null)} onChanged={(has) => setThumb(editTag.name, has)} />}
             <ExtListFabs sel={sel} items={sections.flatMap(s => s.items).map(t => [t.name, t.name])} kind="tag" kindLabel="タグ" />

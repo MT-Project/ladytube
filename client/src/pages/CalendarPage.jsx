@@ -57,7 +57,7 @@ const styles = {
             cursor: pointer;
         }
         & > button.on {
-            background: ${theme.colors.accent.primary};
+            background: ${theme.colors.accent.solid};
             color: #fff;
         }
     `,
@@ -95,7 +95,7 @@ const styles = {
         cursor: pointer;
         &:hover { border-color: ${theme.colors.accent.primary}; }
         &.on {
-            background: ${theme.colors.accent.primary};
+            background: ${theme.colors.accent.solid};
             border-color: ${theme.colors.accent.primary};
             color: #fff;
         }
@@ -129,7 +129,7 @@ const styles = {
         &:hover:not(:disabled) { border-color: ${theme.colors.accent.primary}; }
         &:disabled { cursor: default; opacity: 0.35; background: transparent; }
         &.on {
-            background: ${theme.colors.accent.primary};
+            background: ${theme.colors.accent.solid};
             color: #fff;
         }
         & small {
@@ -173,7 +173,7 @@ const styles = {
         color: ${theme.colors.text.primary};
         text-decoration: none;
         font-size: 0.85rem;
-        &:hover { border-color: ${theme.colors.accent.primary}; color: ${theme.colors.accent.primary}; }
+        &:hover { border-color: ${theme.colors.accent.primary}; color: ${theme.colors.accent.text}; }
     `,
     message: css`
         text-align: center;

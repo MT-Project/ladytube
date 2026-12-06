@@ -85,7 +85,7 @@ const styles = {
             background-color: ${theme.colors.bg.hover};
         }
         &.active {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
     `,
     emptyTags: css`
@@ -302,7 +302,7 @@ const styles = {
         position: absolute;
         top: 4px;
         left: 4px;
-        background: ${theme.colors.accent.primary};
+        background: ${theme.colors.accent.solid};
         color: white;
         font-size: 0.9rem;
         padding: 1px 6px;

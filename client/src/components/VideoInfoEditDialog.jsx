@@ -95,7 +95,7 @@ const styles = {
     `,
     tagItemSelected: css`
         border: 1px solid ${theme.colors.accent.primary};
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         color: white;
     `,
     tagItemUnselected: css`
@@ -132,17 +132,17 @@ const styles = {
         }
     `,
     editTagActive: css`
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         color: white;
     `,
     saveButton: css`
         padding: 0.2rem 1.5rem;
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         color: white;
         border: none;
         font-weight: bold;
         &:hover:not(:disabled) {
-            background-color: ${theme.colors.accent.hover};
+            background-color: ${theme.colors.accent.solidHover};
         }
         &:disabled {
             opacity: 0.5;

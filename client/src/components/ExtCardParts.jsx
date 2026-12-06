@@ -12,6 +12,7 @@ import { extGet, extSend, extApi } from '../services/extApi';
 import { isBookmarked, setBookmarked, subscribeBookmarks } from '../utils/bookmarks';
 import { openExtDialog } from '../utils/extDialog';
 import { toast } from '../utils/toast';
+import { pressable } from '../utils/pressable';
 import { searchToken } from '../utils/formatters';
 
 const searchHref = (token) => '/search?q=' + encodeURIComponent(token);
@@ -62,9 +63,9 @@ export function ExtStarsEdit({ value, onChange }) {
     return (
         <div className="wlext-rating" onMouseLeave={() => setHover(null)}>
             {[1, 2, 3, 4, 5].map(i => (
-                <span key={i} className={'wlext-star' + (i <= shown ? ' on' : '')} onMouseEnter={() => setHover(i)} onClick={(e) => pick(e, i)}>★</span>
+                <span key={i} className={'wlext-star' + (i <= shown ? ' on' : '')} onMouseEnter={() => setHover(i)} aria-label={'評価 ' + i} onClick={(e) => pick(e, i)} {...pressable(i === cur)}>★</span>
             ))}
-            <span className="wlext-rating-clear" onClick={(e) => pick(e, 0)}>クリア</span>
+            <span className="wlext-rating-clear" onClick={(e) => pick(e, 0)} {...pressable()}>クリア</span>
         </div>
     );
 }

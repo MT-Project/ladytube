@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './ExtIcon';
 import { searchToken } from '../utils/formatters';
+import { pressable } from '../utils/pressable';
 
 // 表示順は上から 視聴 → タグ → ジャンル → メーカー → 出演者 → シリーズ → URL (評価と再生時間はその上)。
 // 各項目の先頭の「未設定」は値 none (サーバーの search.js の @xxx:none)。URL は「未設定」と「設定あり」(any) だけ (v3.15.1)
@@ -147,7 +148,7 @@ function Section({ sec, items, tokens, keyword, onApply }) {
             <div key={i} className={'wlext-facet-item' + (active ? ' active' : '') + (it.value === 'none' ? ' none' : '')} title={active ? 'この絞り込みを外す' : (it.label + ' で絞り込む')}
                 onClick={() => onApply(buildQuery(active
                     ? tokens.filter(t => !(t.field === sec.field && t.value === it.value))
-                    : tokens.concat([{ field: sec.field, value: it.value }]), keyword))}
+                    : tokens.concat([{ field: sec.field, value: it.value }]), keyword))} {...pressable(active)}
             >
                 <span className="wlext-facet-name">{it.label}</span>
                 <span className="wlext-facet-count">{String(it.count)}</span>
@@ -162,7 +163,7 @@ function Section({ sec, items, tokens, keyword, onApply }) {
             {items.length > TOP_N && (
                 <>
                     <div className={'wlext-facet-rest' + (moreOpen ? ' open' : '')}>{restBuilt && items.slice(TOP_N).map(row)}</div>
-                    <div className="wlext-facet-more" onClick={() => { setRestBuilt(true); setMoreOpen(!moreOpen); }}>{moreOpen ? '閉じる' : restLabel}</div>
+                    <div className="wlext-facet-more" onClick={() => { setRestBuilt(true); setMoreOpen(!moreOpen); }} {...pressable()} aria-expanded={moreOpen}>{moreOpen ? '閉じる' : restLabel}</div>
                 </>
             )}
         </div>
@@ -240,7 +241,7 @@ export default function ExtFacets({ q, path, sort, group, onApply, contentRef })
     return createPortal(
         <>
             <div ref={backdropRef} className="wlext-facets-backdrop" onClick={() => toggle(false)} />
-            <div ref={btnRef} className={'wlext-facets-btn' + (open ? ' on' : '')} title="絞り込みメニューの開閉" onClick={() => toggle(!open)}>
+            <div ref={btnRef} className={'wlext-facets-btn' + (open ? ' on' : '')} title="絞り込みメニューの開閉" onClick={() => toggle(!open)} {...pressable()} aria-expanded={open}>
                 <Icon name="filter" size={15} /><span>絞り込み</span>
             </div>
             {open && (
@@ -264,5 +265,39 @@ export default function ExtFacets({ q, path, sort, group, onApply, contentRef })
             )}
         </>,
         document.body
+    );
+}
+
+/* ---------- 絞り込み中の条件のチップ (v3.21.0) ---------- */
+// 検索語の @項目 を1つずつチップにし、× でその1つだけ外す。絞り込みメニューが閉じていても (スマホは既定で閉じる) 何で絞っているかが分かる。
+// キーワードは検索欄に出ているのでチップにしない。値の言葉は絞り込みメニューと同じ (視聴の3つは server/ext/routes/search.js の PLAY_LABEL)
+const FIELD_LABEL = { ...Object.fromEntries(SECTIONS.map(s => [s.field, s.label])), rating: '評価', duration: '再生時間' };
+const PLAY_LABEL = { unwatched: '未再生', partial: '視聴途中', next: '次のパート' };
+const OP_LABEL = { '>=': '以上', '<=': '以下', '>': 'より上', '<': '未満', '=': '' };
+function chipText(t) {
+    const label = FIELD_LABEL[t.field];
+    if (!label) return t.field + ':' + t.value;   // 手で書いた項目 (@release など) はそのまま見せる
+    if (t.field === 'rating' || t.field === 'duration') {
+        const m = /^(>=|<=|>|<|=)?\s*(\d+)$/.exec(String(t.value).trim());
+        if (m) return label + ' ' + m[2] + (t.field === 'duration' ? '分' : '') + OP_LABEL[m[1] || '='];
+    }
+    const v = t.value === 'none' ? '未設定' : t.value === 'any' ? '設定あり' : (t.field === 'play' && PLAY_LABEL[t.value]) || t.value;
+    return label + ': ' + v;
+}
+export function ExtFilterChips({ q, onApply }) {
+    const { tokens, keyword } = parseQuery(q);
+    if (!tokens.length) return null;
+    return (
+        <div className="wlext-filterchips" role="group" aria-label="絞り込み中の条件">
+            {tokens.map((t, i) => (
+                <span key={i + '|' + t.field + '|' + t.value} className="wlext-chip">
+                    <span>{chipText(t)}</span>
+                    <button type="button" className="x" title="この絞り込みを外す" aria-label={chipText(t) + ' の絞り込みを外す'}
+                        onClick={() => onApply(buildQuery(tokens.filter((_, j) => j !== i), keyword))}>
+                        <Icon name="x" size={12} />
+                    </button>
+                </span>
+            ))}
+        </div>
     );
 }

@@ -16,6 +16,7 @@ import { openExtDialog } from '../utils/extDialog';
 import { ExtConfirm } from './ExtDialog';
 import { extSend } from '../services/extApi';
 import { toast } from '../utils/toast';
+import { pressable } from '../utils/pressable';
 
 const HelpRow = ({ code, desc }) => <div className="wlext-help-row"><code className="wlext-help-code">{code}</code><span className="wlext-help-desc">{desc}</span></div>;
 const HELP = <>
@@ -123,6 +124,11 @@ function NavMenu({ anchor, onClose }) {
         window.addEventListener('resize', onClose);
         return () => { extras.forEach(x => x.remove()); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onClose); };
     }, [anchor, onClose, saved]);
+    // キーボードで使えるよう、開いたら最初の項目へ、閉じたらメニューのボタンへフォーカスを移す
+    useEffect(() => {
+        menu.current?.querySelector('[role="button"]')?.focus({ preventScroll: true });
+        return () => { if (anchor.isConnected) anchor.focus({ preventScroll: true }); };
+    }, [anchor]);
     const go = (href) => () => { onClose(); navigate(href); };
     // QR コードは本体のホームのダイアログ (HomePage.jsx が受ける)。ほかのページからは /?qr=1 で開く
     const openQR = () => { onClose(); if (location.pathname === '/') window.dispatchEvent(new Event('wlext-open-qr')); else navigate('/?qr=1'); };
@@ -138,7 +144,7 @@ function NavMenu({ anchor, onClose }) {
             },
         });
     };
-    const item = (icon, label, onClick, ref) => <div key={label} ref={ref} className="wlext-navmenu-item" onClick={onClick}><Icon name={icon} size={18} /><span>{label}</span></div>;
+    const item = (icon, label, onClick, ref) => <div key={label} ref={ref} className="wlext-navmenu-item" onClick={onClick} {...pressable()}><Icon name={icon} size={18} /><span>{label}</span></div>;
     return createPortal(
         <>
             <div className="wlext-navmenu-backdrop" onClick={onClose} />
@@ -146,7 +152,7 @@ function NavMenu({ anchor, onClose }) {
                 {NAV_ITEMS.map(([href, icon, label]) => item(icon, label, go(href)))}
                 {item('qr-code', 'QRコード', openQR, qr)}
                 {saved.length > 0 && <div className="wlext-navmenu-sep" />}
-                {saved.map((s, i) => <div key={'saved-' + i} className="wlext-navmenu-item" onClick={go(savedSearchHref(s))}><Icon name="filter" size={18} /><span>{s.name}</span></div>)}
+                {saved.map((s, i) => <div key={'saved-' + i} className="wlext-navmenu-item" onClick={go(savedSearchHref(s))} {...pressable()}><Icon name="filter" size={18} /><span>{s.name}</span></div>)}
                 <div className="wlext-navmenu-sep" />
                 {item('settings', '管理', go('/settings'))}
                 {isLocalPC && item('power', 'LadyTube を終了', quit)}

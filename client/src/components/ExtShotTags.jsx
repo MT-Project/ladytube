@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { ExtDialog } from './ExtDialog';
 import { Icon } from './ExtIcon';
 import { toast } from '../utils/toast';
+import { pressable } from '../utils/pressable';
 import { extApi } from '../services/extApi';
 
 export function ShotBulkMenu({ count, used, onAdd, onRemove, onClose }) {
@@ -14,11 +15,11 @@ export function ShotBulkMenu({ count, used, onAdd, onRemove, onClose }) {
             <div className="wlext-sel-menu-backdrop" onClick={onClose} />
             <div className="wlext-sel-menu">
                 <div className="wlext-sel-menu-head">{count + '枚を一括操作'}</div>
-                <div className="wlext-sel-menu-item" onClick={() => { onClose(); onAdd(); }}>
+                <div className="wlext-sel-menu-item" onClick={() => { onClose(); onAdd(); }} {...pressable()}>
                     <Icon name="tag" size={15} /><span>タグを付ける</span>
                 </div>
                 <div className={'wlext-sel-menu-item' + (used.length ? '' : ' disabled')} title={used.length ? undefined : '選んだスクリーンショットにはタグがありません'}
-                    onClick={() => { if (!used.length) return; onClose(); onRemove(); }}>
+                    onClick={() => { if (!used.length) return; onClose(); onRemove(); }} {...pressable()}>
                     <Icon name="x" size={15} /><span>タグを外す</span>
                 </div>
             </div>

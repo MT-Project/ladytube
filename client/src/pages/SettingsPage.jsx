@@ -7,9 +7,12 @@ import { api } from '../services/api';
 import { theme } from '../theme';
 import FolderPicker from '../components/FolderPicker';
 import { ExtSettingsSection, ExtMetaReplace, ExtSettingsNav } from '../components/ExtSettingsParts';
+import { UnsavedMark } from '../components/ExtSettingsSections';
 // LadyTube: スキャンのあとの動画情報の自動取得 (v3.11.0)
 import { BulkMetaFetchDialog } from '../components/ExtMetaSearch';
 import { openExtDialog } from '../utils/extDialog';
+import { pressable } from '../utils/pressable';
+import { confirmLeave, useLeaveWarning, useUnsaved } from '../utils/unsaved';
 
 // LadyTube: 本体の「タグ置換」は描かず、拡張の「メタデータ置換」(タグも置換できる) を代わりに置く
 const SHOW_HOST_TAG_RENAME = false;
@@ -150,7 +153,7 @@ const styles = {
         padding: 0.3rem 1.2rem;
         font-size: 0.85rem;
         cursor: pointer;
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         color: white;
         border: 1px solid ${theme.colors.border.secondary};
         border-radius: 0.25rem;
@@ -162,7 +165,7 @@ const styles = {
         font-weight: normal;
         min-width: 60px;
         &:hover {
-            background-color: ${theme.colors.accent.hover};
+            background-color: ${theme.colors.accent.solidHover};
         }
     `,
     stopButton: css`
@@ -277,7 +280,7 @@ const styles = {
         width: 0;
         height: 0;
         &:checked + span {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
         }
         &:focus + span {
             box-shadow: 0 0 1px ${theme.colors.accent.primary};
@@ -319,6 +322,9 @@ export default function SettingsPage() {
     const [ignoreText, setIgnoreText] = useState('');
     const [scanning, setScanning] = useState(false);
     const [repairMode, setRepairMode] = useState(false);
+    // LadyTube: スキャンの項目の「未保存」の印と、離れるときの確認 (v3.21.0。utils/unsaved.jsx。ほかの項目は ExtSettingsSections.jsx)
+    const scanDirty = useUnsaved('scan', 'スキャン');
+    useLeaveWarning();
     const [showPicker, setShowPicker] = useState(false);
     const [beforeTag, setBeforeTag] = useState('');
     const [afterTag, setAfterTag] = useState('');
@@ -405,6 +411,7 @@ export default function SettingsPage() {
                 video_extensions: extensions,
                 ignore_patterns: ignores
             });
+            scanDirty.clean();
             showToast('設定を保存しました', 'success');
             return true;
         } catch (e) {
@@ -501,6 +508,7 @@ export default function SettingsPage() {
     };
 
     const handleFolderSelect = (path) => {
+        scanDirty.touch();
         setFolderText(prev => {
             const trimmed = prev.trim();
             return trimmed ? trimmed + '\n' + path : path;
@@ -529,7 +537,7 @@ export default function SettingsPage() {
         <div className={styles.page + ' wlext-settings-page'}>
             {/* Fixed Navigation Bar */}
             <div ref={navBarRef} className={styles.navBar}>
-                <div onClick={() => navigate(-1)} className={styles.backButton}>
+                <div onClick={() => confirmLeave(() => navigate(-1))} {...pressable()} aria-label="戻る" className={styles.backButton}>
                     <ChevronLeft size={24} />
                 </div>
                 <h1 className={styles.navTitle}>管理</h1>
@@ -545,7 +553,7 @@ export default function SettingsPage() {
                         <RefreshCw size={18} className={styles.sectionHeaderIcon} />
                         スキャン
                     </h2>
-                    <div className={styles.box}>
+                    <div className={styles.box} {...scanDirty.bind}>
                         <div className={styles.formGroup}>
                             <div className={styles.labelWrapper}>
                                 <div className={styles.labelText}>
@@ -555,6 +563,7 @@ export default function SettingsPage() {
                             <textarea
                                 id="scan-folders"
                                 name="scan_folders"
+                                aria-label="動画のフォルダー（改行区切り）"
                                 className={styles.textareaBase}
                                 value={folderText}
                                 onChange={(e) => setFolderText(e.target.value)}
@@ -572,6 +581,7 @@ export default function SettingsPage() {
                             <input
                                 id="video-extensions"
                                 name="video_extensions"
+                                aria-label="動画の拡張子（コンマ区切り）"
                                 type="text"
                                 spellCheck="false"
                                 className={styles.input}
@@ -590,6 +600,7 @@ export default function SettingsPage() {
                             <textarea
                                 id="ignore-patterns"
                                 name="ignore_patterns"
+                                aria-label="除外設定（改行区切り）"
                                 className={styles.ignoreTextarea}
                                 value={ignoreText}
                                 onChange={(e) => setIgnoreText(e.target.value)}
@@ -601,6 +612,7 @@ export default function SettingsPage() {
                             <input
                                 type="checkbox"
                                 id="repair-mode"
+                                data-wlext-nodirty
                                 checked={repairMode}
                                 onChange={(e) => setRepairMode(e.target.checked)}
                                 className={styles.checkboxInput}
@@ -615,6 +627,7 @@ export default function SettingsPage() {
 
                         <div className={styles.buttonGroup}>
                             <button onClick={saveScanSettings} className={styles.actionButton}>設定を保存</button>
+                            <UnsavedMark d={scanDirty} />
                             <div>
                                 <button onClick={handleScan} className={scanning ? styles.stopButton : styles.primaryButton}>
                                     {scanning ? 'スキャン中止' : 'スキャン開始'}

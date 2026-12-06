@@ -142,7 +142,7 @@ const styles = {
         border: 1px solid ${theme.colors.border.primary};
         cursor: pointer;
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
             border-color: ${theme.colors.accent.primary};
         }
     `,
@@ -153,7 +153,7 @@ const styles = {
         width: 2.7rem;
         height: 2.7rem;
         border-radius: 50%;
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         opacity: 0.7;
         color: white;
         border: none;
@@ -447,7 +447,7 @@ const styles = {
         width: 2.2rem;
         height: 2.2rem;
         border-radius: 50%;
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         opacity: 0.7;
         color: white;
         border: none;
@@ -1321,7 +1321,7 @@ export default function WatchPage() {
                                             left: 0,
                                             right: 0,
                                             bottom: 0,
-                                            backgroundColor: video.use_transcode === 1 ? theme.colors.accent.primary : '#4b5563',
+                                            backgroundColor: video.use_transcode === 1 ? theme.colors.accent.solid : '#4b5563',
                                             borderRadius: '20px',
                                             transition: 'background-color 0.2s',
                                         }}>

@@ -16,6 +16,7 @@ import { setBookmarked } from '../utils/bookmarks';
 import { openExtDialog } from '../utils/extDialog';
 import { isLocalPC, PC_ONLY } from '../utils/library';
 import { toast } from '../utils/toast';
+import { pressable } from '../utils/pressable';
 import { openRenameDialog, openRuleRenameDialog } from '../utils/fileRule';
 import { openAutoShots } from '../utils/autoShots';
 import ExtPresetTagDialog from './ExtPresetTagDialog';
@@ -65,18 +66,18 @@ export default function ExtVideoMenu({ ids, anchor, done, onClose }) {
             <div className="wlext-sel-menu-backdrop" onClick={onClose} />
             <div ref={menu} className={'wlext-sel-menu' + (anchor ? ' wlext-sel-menu-anchored' : '')}>
                 {head && <div className="wlext-sel-menu-head">{head}</div>}
-                <div className="wlext-sel-menu-item" onClick={run(doTags)}><Icon name="tag" size={15} /><span>タグ追加</span></div>
-                <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaEdit').then(m => openExtDialog(m.ExtBulkMetaDialog, { ids, onDone: () => afterAction(done) })))}><Icon name="pencil" size={15} /><span>詳細情報編集</span></div>
-                <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaSearch').then(m => openExtDialog(m.BulkMetaFetchDialog, { ids, onDone: () => afterAction(done) })))}><Icon name="search" size={15} /><span>動画情報を取得</span></div>
-                <div className="wlext-sel-menu-item" onClick={run(doBookmark)}><Icon name="bookmark-add" size={15} /><span>ブックマーク追加</span></div>
+                <div className="wlext-sel-menu-item" onClick={run(doTags)} {...pressable()}><Icon name="tag" size={15} /><span>タグ追加</span></div>
+                <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaEdit').then(m => openExtDialog(m.ExtBulkMetaDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="pencil" size={15} /><span>詳細情報編集</span></div>
+                <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaSearch').then(m => openExtDialog(m.BulkMetaFetchDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="search" size={15} /><span>動画情報を取得</span></div>
+                <div className="wlext-sel-menu-item" onClick={run(doBookmark)} {...pressable()}><Icon name="bookmark-add" size={15} /><span>ブックマーク追加</span></div>
                 {/* スクリーンショットの自動作成 (v3.19.0)。終わったら一覧のスクリーンショット枚数を読み直す */}
-                <div className="wlext-sel-menu-item" onClick={run((ids) => openAutoShots(ids, () => window.dispatchEvent(new Event('library-updated'))))}><Icon name="camera" size={15} /><span>スクリーンショットを自動作成</span></div>
-                <div className="wlext-sel-menu-item" onClick={run(doModelNo)}><Icon name="hash" size={15} /><span>品番をファイル名から設定</span></div>
+                <div className="wlext-sel-menu-item" onClick={run((ids) => openAutoShots(ids, () => window.dispatchEvent(new Event('library-updated'))))} {...pressable()}><Icon name="camera" size={15} /><span>スクリーンショットを自動作成</span></div>
+                <div className="wlext-sel-menu-item" onClick={run(doModelNo)} {...pressable()}><Icon name="hash" size={15} /><span>品番をファイル名から設定</span></div>
                 <div className={'wlext-sel-menu-item' + (isLocalPC ? '' : ' disabled')} title={isLocalPC ? '' : 'ファイル名の変更は、' + PC_ONLY}
-                    onClick={run((ids) => (!isLocalPC ? toast('ファイル名の変更は、' + PC_ONLY, 'error') : ids.length === 1 ? openRenameDialog(String(ids[0])) : openRuleRenameDialog(ids)))}>
+                    onClick={run((ids) => (!isLocalPC ? toast('ファイル名の変更は、' + PC_ONLY, 'error') : ids.length === 1 ? openRenameDialog(String(ids[0])) : openRuleRenameDialog(ids)))} {...pressable()}>
                     <Icon name="pencil" size={15} /><span>{ids.length === 1 ? 'ファイル名を変更' : 'ファイル名をルールで変更'}</span></div>
                 <div ref={del} className={'wlext-sel-menu-item danger' + (isLocalPC ? '' : ' disabled')} title={isLocalPC ? '' : '動画の削除は、' + PC_ONLY}
-                    onClick={run((ids, done) => (isLocalPC ? openExtDialog(DeleteDialog, { ids, done }) : toast('動画の削除は、' + PC_ONLY, 'error')))}><Icon name="trash" size={15} /><span>動画の削除</span></div>
+                    onClick={run((ids, done) => (isLocalPC ? openExtDialog(DeleteDialog, { ids, done }) : toast('動画の削除は、' + PC_ONLY, 'error')))} {...pressable()}><Icon name="trash" size={15} /><span>動画の削除</span></div>
             </div>
         </>,
         document.body

@@ -8,6 +8,7 @@ import { extApi } from '../services/extApi';
 import ExtSelectionFabs from '../components/ExtSelection';
 import { openShotBulkMenu } from '../utils/screenshotTags';
 import { openExtDialog } from '../utils/extDialog';
+import { pressable } from '../utils/pressable';
 import { ExtConfirm } from '../components/ExtDialog';
 import { isLocalPC } from '../utils/library';
 import { toast } from '../utils/toast';
@@ -89,7 +90,7 @@ const styles = {
             color: ${theme.colors.text.primary};
         }
         &.active {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
             color: ${theme.colors.text.inverse};
             font-weight: bold;
         }
@@ -107,7 +108,7 @@ const styles = {
         user-select: none;
     `,
     sortButtonActive: css`
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         color: white;
         font-weight: bold;
     `,
@@ -178,7 +179,7 @@ const styles = {
             background-color: ${theme.colors.bg.hover};
         }
         &.active {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
             color: ${theme.colors.text.inverse};
             font-weight: bold;
             transform: scale(1.05);
@@ -430,25 +431,25 @@ export default function ScreenshotGalleryPage() {
                             {tagCounts && tagCounts.tags.map(t => <option key={t.tag} value={t.tag}>{t.tag + ' (' + t.count + ')'}</option>)}
                             {tagParam && tagParam !== '#none' && !(tagCounts && tagCounts.tags.some(t => t.tag.toLowerCase() === tagParam.toLowerCase())) && <option value={tagParam}>{tagParam + ' (0)'}</option>}
                         </select>
-                        <div className={styles.perPageGroup} title="1ページあたりの表示件数">
+                        <div className={styles.perPageGroup} title="1ページあたりの表示件数" role="group" aria-label="1ページあたりの表示件数">
                             {allowedPerPages.map(cnt => (
                                 <div
                                     key={cnt}
-                                    onClick={() => handlePerPageChange(cnt)}
+                                    onClick={() => handlePerPageChange(cnt)} {...pressable(itemsPerPage === cnt)}
                                     className={`${styles.perPageButton} ${itemsPerPage === cnt ? 'active' : ''}`}
                                 >
                                     {cnt}
                                 </div>
                             ))}
                         </div>
-                        <div className={styles.sortContainer}>
+                        <div className={styles.sortContainer} role="group" aria-label="並び替え">
                             {SORT_OPTIONS.map(opt => {
                                 const active = opt.keys.includes(sort);
                                 const arrow = opt.keys.length > 1 && active ? (sort.endsWith('_asc') ? ' ↑' : ' ↓') : '';
                                 return (
                                     <div
                                         key={opt.keys[0]}
-                                        onClick={() => handleSortChange(sort === opt.keys[0] && opt.keys[1] ? opt.keys[1] : opt.keys[0])}
+                                        onClick={() => handleSortChange(sort === opt.keys[0] && opt.keys[1] ? opt.keys[1] : opt.keys[0])} {...pressable(active)}
                                         className={`${styles.sortButtonBase} ${active ? styles.sortButtonActive : styles.sortButtonInactive}`}
                                     >
                                         {opt.label}{arrow}
@@ -458,7 +459,7 @@ export default function ScreenshotGalleryPage() {
                         </div>
                         {/* LadyTube: 自動作成したスクリーンショットをすべて削除 (この PC からだけ。v3.19.0) */}
                         {isLocalPC && autoCounts && autoCounts.auto > 0 && (
-                            <div className={`${styles.sortButtonBase} ${styles.sortButtonInactive}`} onClick={removeAuto}
+                            <div className={`${styles.sortButtonBase} ${styles.sortButtonInactive}`} onClick={removeAuto} {...pressable()}
                                 title="自動作成したスクリーンショットをすべて削除します（手動で撮ったものは消えません）">自動作成分を削除</div>
                         )}
                     </div>
@@ -517,9 +518,11 @@ export default function ScreenshotGalleryPage() {
                 {totalPages > 1 && (
                     <div className={styles.paginationContainer}>
                         <div
-                            onClick={() => handlePageChange(currentPage - 1)}
+                            onClick={() => handlePageChange(currentPage - 1)} {...pressable()}
+                            aria-disabled={currentPage === 1}
                             className={`${styles.pageButton} ${currentPage === 1 ? 'disabled' : ''}`}
                             title="前のページ"
+                            aria-label="前のページ"
                         >
                             <ChevronLeft size={20} />
                         </div>
@@ -527,7 +530,8 @@ export default function ScreenshotGalleryPage() {
                         {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                             <div
                                 key={p}
-                                onClick={() => handlePageChange(p)}
+                                onClick={() => handlePageChange(p)} {...pressable()}
+                                aria-current={p === currentPage ? 'page' : undefined}
                                 className={`${styles.pageButton} ${p === currentPage ? 'active' : ''}`}
                             >
                                 {p}
@@ -535,9 +539,11 @@ export default function ScreenshotGalleryPage() {
                         ))}
 
                         <div
-                            onClick={() => handlePageChange(currentPage + 1)}
+                            onClick={() => handlePageChange(currentPage + 1)} {...pressable()}
+                            aria-disabled={currentPage >= totalPages}
                             className={`${styles.pageButton} ${currentPage >= totalPages ? 'disabled' : ''}`}
                             title="次のページ"
+                            aria-label="次のページ"
                         >
                             <ChevronRight size={20} />
                         </div>

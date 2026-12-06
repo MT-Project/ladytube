@@ -4,7 +4,7 @@ import { api } from '../services/api';
 import { css } from '@linaria/core';
 import VideoList from '../components/VideoList';
 import ExtSelectionFabs from '../components/ExtSelection';
-import ExtFacets from '../components/ExtFacets';
+import ExtFacets, { ExtFilterChips } from '../components/ExtFacets';
 import { ExtSaveSearchButton } from '../components/ExtSavedSearch';
 import { Icon as ExtIcon } from '../components/ExtIcon';
 import Navbar from '../components/Navbar';
@@ -16,6 +16,7 @@ import { removeExtension, groupMemberIds, THUMB_SIZES, thumbKind, storedViewMode
 import ExtVideoMenu from '../components/ExtVideoMenu';
 import { captureQueue, QUEUE_STATE } from '../utils/playQueue';
 import { closeExtDialog, extDialogSnapshot } from '../utils/extDialog';
+import { pressable } from '../utils/pressable';
 
 // LadyTube: 動画の操作メニュー (ExtVideoMenu) が開いていれば閉じる
 const closeVideoMenu = () => { if (extDialogSnapshot()?.Component === ExtVideoMenu) closeExtDialog(); };
@@ -75,6 +76,18 @@ const styles = {
         align-items: center;
         gap: 0.75rem;
         flex-wrap: wrap;   /* LadyTube: サムネイル切替などを足したので、狭い画面では折り返す (表示件数ボタンがはみ出さないように) */
+        /* LadyTube (v3.21.0): スマホ幅では1行の横スクロール。折り返すと3段になり、結果の1件目が画面の半分より下に出た (375×812 で 422px)。
+           端で切れたボタンが、続きがあることの目印になる */
+        @media (max-width: 640px) {
+            flex-wrap: nowrap;
+            /* 左の 92px は、左上の「絞り込み」ボタン (固定) を避ける余白 (下の statusBar の paddingLeft)。この行はボタンの下なので、左いっぱいまで使う */
+            margin-left: -92px;
+            width: calc(100% + 92px);
+            overflow-x: auto;
+            scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; }
+            & > * { flex-shrink: 0; }
+        }
     `,
   controlGroup: css`
         display: flex;
@@ -103,6 +116,15 @@ const styles = {
         gap: 0.5rem;
         margin-bottom: 2rem;
         font-size: 0.875rem;
+        /* LadyTube (v3.21.0): スマホ幅では1行の横スクロール (操作行と同じ理由) */
+        @media (max-width: 640px) {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            margin-bottom: 1rem;
+            scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; }
+            & > * { flex-shrink: 0; white-space: nowrap; }
+        }
     `,
   sortButton: css`
         cursor: pointer;
@@ -114,7 +136,7 @@ const styles = {
             background-color: ${theme.colors.bg.hover};
         }
         &.active {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
             color: white;
             font-weight: bold;
         }
@@ -142,7 +164,7 @@ const styles = {
             background-color: ${theme.colors.bg.hover};
         }
         &.active {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
             color: ${theme.colors.text.inverse};
             font-weight: bold;
             transform: scale(1.1);
@@ -160,7 +182,7 @@ const styles = {
             background-color: ${theme.colors.bg.hover};
         }
         &.active {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
             color: ${theme.colors.text.inverse};
             font-weight: bold;
         }
@@ -175,7 +197,7 @@ const styles = {
             background-color: ${theme.colors.bg.hover};
         }
         &.active {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
             color: ${theme.colors.text.inverse};
             font-weight: bold;
         }
@@ -227,7 +249,7 @@ const styles = {
         cursor: pointer;
         color: ${theme.colors.text.secondary};
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
             text-decoration: underline;
         }
         &.active {
@@ -269,7 +291,7 @@ const styles = {
         min-width: 0;
     `,
   folderIcon: css`
-        color: ${theme.colors.accent.primary};
+        color: ${theme.colors.accent.text};
         flex-shrink: 0;
     `,
   folderName: css`
@@ -800,9 +822,10 @@ export default function SearchPage() {
                 ].map(({ id, icon: Icon, title }) => (
                   <div
                     key={id}
-                    onClick={() => setViewMode(id)}
+                    onClick={() => setViewMode(id)} {...pressable(viewMode === id)}
                     className={`${styles.viewModeButton} ${viewMode === id ? 'active' : ''}`}
                     title={title}
+                    aria-label={title}
                   >
                     <Icon size={20} strokeWidth={2} />
                   </div>
@@ -816,7 +839,7 @@ export default function SearchPage() {
               {/* LadyTube: サムネイル切替 (スクリーンショット / ジャケット画像) */}
               <div className={`${styles.controlGroup} wlext-thumbmode`} title="サムネイル">
                 {[['ss', 'camera', 'スクリーンショット'], ['cover', 'image', 'ジャケット画像']].map(([mode, icon, title]) => (
-                  <div key={mode} data-mode={mode} title={title} onClick={() => setThumbMode(mode === 'cover')}
+                  <div key={mode} data-mode={mode} title={title} aria-label={title} onClick={() => setThumbMode(mode === 'cover')} {...pressable((mode === 'cover') === coverThumbs)}
                     className={styles.viewModeButton + ((mode === 'cover') === coverThumbs ? ' active' : '')}>
                     <ExtIcon name={icon} size={20} />
                   </div>
@@ -826,7 +849,8 @@ export default function SearchPage() {
               {/* LadyTube: 同じ品番の動画をまとめて表示 */}
               <div className={`${styles.controlGroup} wlext-groupmode`}>
                 <div
-                  onClick={toggleGroupByModel}
+                  onClick={toggleGroupByModel} {...pressable(groupByModel)}
+                  aria-label="同じ品番の動画をまとめて表示"
                   className={`${styles.viewModeButton} ${groupByModel ? 'active' : ''}`}
                   title={groupByModel ? '同じ品番の動画をまとめて表示中（押すと1本ずつ表示）' : '同じ品番の動画をまとめて表示'}
                 >
@@ -835,11 +859,11 @@ export default function SearchPage() {
               </div>
 
               {/* Per Page */}
-              <div className={styles.perPageGroup} title="1ページあたりの表示件数">
+              <div className={styles.perPageGroup} title="1ページあたりの表示件数" role="group" aria-label="1ページあたりの表示件数">
                 {[20, 40, 60, 100].map(cnt => (
                   <div
                     key={cnt}
-                    onClick={() => handlePerPage(cnt)}
+                    onClick={() => handlePerPage(cnt)} {...pressable(itemsPerPage === cnt)}
                     className={`${styles.perPageButton} ${itemsPerPage === cnt ? 'active' : ''}`}
                   >
                     {cnt}
@@ -849,18 +873,21 @@ export default function SearchPage() {
 
               {/* Display Settings Toggle */}
               <div
-                onClick={() => setIsDisplaySettingsOpen(true)}
+                onClick={() => setIsDisplaySettingsOpen(true)} {...pressable()}
                 className={styles.showThumbnailButton}
                 title='表示設定'
+                aria-label='表示設定'
               >
                 <MonitorCog size={20} />
               </div>
             </div>
           </div>
+          {/* LadyTube (v3.21.0): 絞り込み中の条件を、1つずつ外せるチップで (メニューを閉じていても分かる) */}
+          <ExtFilterChips q={q.trim()} onApply={(nextQ) => updateParams({ q: nextQ, page: '1' })} />
         </div>
 
         {/* Sort Links */}
-        <div className={styles.sortContainer}>
+        <div className={styles.sortContainer} role="group" aria-label="並び替え">
           {sortOptions.map(opt => {
             const keys = opt.keys || [opt.key];
             const active = keys.includes(sortBy);
@@ -868,7 +895,7 @@ export default function SearchPage() {
             return (
               <div
                 key={keys[0]}
-                onClick={() => handleSort(sortBy === keys[0] && keys[1] ? keys[1] : keys[0])}
+                onClick={() => handleSort(sortBy === keys[0] && keys[1] ? keys[1] : keys[0])} {...pressable(active)}
                 className={`${styles.sortButton} ${active ? 'active' : ''}`}
               >
                 {opt.label}{arrow}
@@ -908,7 +935,9 @@ export default function SearchPage() {
         {totalPages > 1 && (
           <div className={styles.paginationContainer}>
             <div
-              onClick={() => handlePage(currentPage - 1)}
+              onClick={() => handlePage(currentPage - 1)} {...pressable()}
+              aria-label="前のページ"
+              aria-disabled={currentPage === 1}
               className={styles.pageButton}
               style={{
                 color: currentPage === 1 ? theme.colors.text.secondary : theme.colors.text.primary,
@@ -921,7 +950,8 @@ export default function SearchPage() {
             {getPageNumbers().map((p, i) => (
               <div
                 key={i}
-                onClick={() => typeof p === 'number' ? handlePage(p) : null}
+                {...(typeof p === 'number' ? { onClick: () => handlePage(p), ...pressable() } : {})}
+                aria-current={p === currentPage ? 'page' : undefined}
                 className={`${styles.pageButton} ${p === currentPage ? 'active' : ''}`}
                 style={{
                   cursor: p === '...' ? 'default' : 'pointer',
@@ -933,7 +963,9 @@ export default function SearchPage() {
             ))}
 
             <div
-              onClick={() => handlePage(currentPage + 1)}
+              onClick={() => handlePage(currentPage + 1)} {...pressable()}
+              aria-label="次のページ"
+              aria-disabled={currentPage === totalPages}
               className={styles.pageButton}
               style={{
                 color: currentPage === totalPages ? theme.colors.text.secondary : theme.colors.text.primary,

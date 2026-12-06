@@ -3,7 +3,7 @@
 // 見出しは本体の項目と同じく名前だけ (v3.3.1 までは「拡張機能：」とパズルのアイコン)。
 // 置き場所と並びは SettingsPage.jsx が ExtSettingsSection name="..." で決める (ExtSettingsParts.jsx がここの部品を選ぶ)。
 // 見た目は womanlive-ext.css の .wlext-settings-section・.wlext-rule-*・.wlext-related-*。入力欄は押したときに欄の値を読む。
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExtConfirm, ExtDialog } from './ExtDialog';
 import { Icon } from './ExtIcon';
@@ -14,18 +14,25 @@ import { currentLibrary, isLocalPC, PC_ONLY } from '../utils/library';
 import { loadSavedSearches, saveSavedSearches } from '../utils/savedSearches';
 import { HOME_COUNTS, HOME_ROWS, homeRowName, loadHomeLayout, normalizeHomeLayout, saveHomeLayout } from '../utils/homeLayout';
 import { toast } from '../utils/toast';
+import { confirmLeave, useUnsaved } from '../utils/unsaved';
 import { DEFAULT_RULE, RULE_FIELDS as NAME_FIELDS, ruleStem } from '../utils/fileRule';
 
 const desc = (mb) => ({ fontSize: '0.8rem', color: 'var(--text-secondary,#777)', marginBottom: mb });
 const resultStyle = { fontSize: '0.82rem', marginTop: '0.6rem', whiteSpace: 'pre-wrap' };
 
-function Section({ title, icon, children, id }) {
+// bind は useUnsaved の d.bind (項目の中の入力欄の変更を「未保存」として拾う)。見出しは管理画面の h1 の下の h2 (本体の項目と同じ段)
+function Section({ title, icon, children, id, bind }) {
     return (
-        <div id={id} className="wlext-settings-host wlext-settings-section">
-            <h3 className="wlext-ext-h3"><Icon name={icon} size={16} /><span>{title}</span></h3>
+        <div id={id} className="wlext-settings-host wlext-settings-section" {...bind}>
+            <h2 className="wlext-ext-h3"><Icon name={icon} size={16} /><span>{title}</span></h2>
             {children}
         </div>
     );
+}
+
+// 「保存」ボタンの横に置く「未保存」の印 (保存していない変更があるときだけ文字が入る。読み上げにも伝える)
+export function UnsavedMark({ d }) {
+    return <span className="wlext-unsaved" role="status">{d.dirty ? '未保存' : ''}</span>;
 }
 
 // カバー画像フォルダと DMM の設定は同じ API で読むので、同時に読むときは1回にまとめる
@@ -33,19 +40,24 @@ let extSettingsP = null;
 const extSettings = () => extSettingsP || (extSettingsP = extGet('/ext/api/settings').finally(() => { extSettingsP = null; }));
 
 export function ExtCoverSettings() {
-    const input = useRef(null);
+    const input = useRef(null), id = useId();
+    const d = useUnsaved('cover', 'カバー画像');
     useEffect(() => { extSettings().then(s => { input.current.value = s.cover_folder || ''; }, () => { }); }, []);
     const save = async () => {
-        try { await extSend('POST', '/ext/api/settings', { cover_folder: input.current.value.trim() }); toast('カバー画像フォルダを保存しました', 'success'); }
+        try { await extSend('POST', '/ext/api/settings', { cover_folder: input.current.value.trim() }); d.clean(); toast('カバー画像フォルダを保存しました', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     return (
-        <Section title="カバー画像" icon="image">
+        <Section title="カバー画像" icon="image" bind={d.bind}>
             <div style={desc('0.5rem')}>動画ファイル名と同じ名前の画像（例: AAA.mp4 → AAA.jpg）をこのフォルダから探し、動画ページのカバー画像として表示します。</div>
-            <div className="wlext-inline">
-                <input ref={input} className="wlext-input" placeholder={'(例) C:\\covers'} defaultValue="" />
-                <button className="wlext-btn" onClick={() => openFolderPicker((p) => { input.current.value = p; })}>参照...</button>
-                <button className="wlext-btn wlext-btn-primary" onClick={save}>保存</button>
+            <div className="wlext-field">
+                <label htmlFor={id}>カバー画像のフォルダ</label>
+                <div className="wlext-inline">
+                    <input id={id} ref={input} className="wlext-input" placeholder={'(例) C:\\covers'} defaultValue="" />
+                    <button className="wlext-btn" onClick={() => openFolderPicker((p) => { input.current.value = p; d.touch(); })}>参照...</button>
+                    <button className="wlext-btn wlext-btn-primary" onClick={save}>保存</button>
+                    <UnsavedMark d={d} />
+                </div>
             </div>
         </Section>
     );
@@ -56,7 +68,8 @@ const UNFETCHED_Q = '@model:any maker:none';
 
 export function ExtDmmSettings() {
     const navigate = useNavigate();
-    const api = useRef(null), aff = useRef(null), auto = useRef(null);
+    const api = useRef(null), aff = useRef(null), auto = useRef(null), id = useId();
+    const d = useUnsaved('dmm', 'DMM(FANZA) 商品検索API');
     useEffect(() => { extSettings().then(s => { api.current.value = s.dmm_api_id || ''; aff.current.value = s.dmm_affiliate_id || ''; auto.current.checked = s.dmm_auto_fetch !== false; }, () => { }); }, []);
     // スキャンのあとの自動取得 (v3.11.0)。押したらすぐ保存する
     const saveAuto = async (e) => {
@@ -65,19 +78,19 @@ export function ExtDmmSettings() {
         catch (err) { e.target.checked = !on; toast('保存に失敗: ' + err.message, 'error'); }
     };
     const save = async () => {
-        try { await extSend('POST', '/ext/api/settings', { dmm_api_id: api.current.value.trim(), dmm_affiliate_id: aff.current.value.trim() }); toast('DMM API設定を保存しました', 'success'); }
+        try { await extSend('POST', '/ext/api/settings', { dmm_api_id: api.current.value.trim(), dmm_affiliate_id: aff.current.value.trim() }); d.clean(); toast('DMM API設定を保存しました', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     return (
-        <Section title="DMM(FANZA) 商品検索API" icon="search">
+        <Section title="DMM(FANZA) 商品検索API" icon="search" bind={d.bind}>
             <div style={desc('0.6rem')}>各動画ページの「動画情報を検索」ボタンで品番からFANZA商品情報を検索し、メタデータへ自動設定します。利用にはご自身のDMMアカウントで取得したAPI IDとアフィリエイトIDが必要です。</div>
             {!isLocalPC && <div style={desc('0.6rem')}>{'API ID とアフィリエイトID の表示と変更は、' + PC_ONLY + '。'}</div>}
-            <div className="wlext-field"><label>API ID</label><input ref={api} className="wlext-input" placeholder={isLocalPC ? 'API ID' : ''} defaultValue="" disabled={!isLocalPC} /></div>
-            <div className="wlext-field"><label>アフィリエイトID</label><input ref={aff} className="wlext-input" placeholder={isLocalPC ? 'アフィリエイトID (例: xxxxx-999)' : ''} defaultValue="" disabled={!isLocalPC} /></div>
-            <div className="wlext-inline"><button className="wlext-btn wlext-btn-primary" onClick={save} disabled={!isLocalPC}>保存</button></div>
-            <label style={{ fontSize: '0.85rem', cursor: 'pointer', display: 'block', margin: '0.8rem 0 0.2rem' }}><input ref={auto} type="checkbox" defaultChecked onChange={saveAuto} />{' スキャンのあと、増えた動画の動画情報を自動で取得する'}</label>
+            <div className="wlext-field"><label htmlFor={id + 'a'}>API ID</label><input id={id + 'a'} ref={api} className="wlext-input" placeholder={isLocalPC ? 'API ID' : ''} defaultValue="" disabled={!isLocalPC} /></div>
+            <div className="wlext-field"><label htmlFor={id + 'b'}>アフィリエイトID</label><input id={id + 'b'} ref={aff} className="wlext-input" placeholder={isLocalPC ? 'アフィリエイトID (例: xxxxx-999)' : ''} defaultValue="" disabled={!isLocalPC} /></div>
+            <div className="wlext-inline"><button className="wlext-btn wlext-btn-primary" onClick={save} disabled={!isLocalPC}>保存</button><UnsavedMark d={d} /></div>
+            <label style={{ fontSize: '0.85rem', cursor: 'pointer', display: 'block', margin: '0.8rem 0 0.2rem' }}><input ref={auto} type="checkbox" defaultChecked data-wlext-nodirty onChange={saveAuto} />{' スキャンのあと、増えた動画の動画情報を自動で取得する'}</label>
             <div style={desc('0.5rem')}>スキャンで増えた動画のうち、品番があってメーカーが空のものを、一括取得と同じやり方（空の項目だけ埋める）で取得します。品番はスキャンのときにファイル名から入ります。</div>
-            <div className="wlext-inline"><button className="wlext-btn" onClick={() => navigate('/search?q=' + encodeURIComponent(UNFETCHED_Q))}><Icon name="search" size={14} />動画情報が未取得の動画を検索</button></div>
+            <div className="wlext-inline"><button className="wlext-btn" onClick={() => confirmLeave(() => navigate('/search?q=' + encodeURIComponent(UNFETCHED_Q)))}><Icon name="search" size={14} />動画情報が未取得の動画を検索</button></div>
         </Section>
     );
 }
@@ -89,6 +102,8 @@ export function ExtBrowserSettings() {
     const [pick, setPick] = useState('default');
     const [custom, setCustom] = useState('');
     const [args, setArgs] = useState('');
+    const id = useId();
+    const d = useUnsaved('browser', '起動時に開くブラウザ');
     useEffect(() => {
         if (!isLocalPC) return;
         extGet('/ext/api/browser').then(d => {
@@ -103,7 +118,7 @@ export function ExtBrowserSettings() {
     const isExe = pick === 'custom' || pick.startsWith('exe:');
     const body = () => (isExe ? { mode: 'exe', path: pick === 'custom' ? custom : pick.slice(4), args } : { mode: pick });
     const save = async () => {
-        try { await extSend('PUT', '/ext/api/browser', body()); toast('起動時に開くブラウザを保存しました（次に ladytube.bat で起動したときから）', 'success'); }
+        try { await extSend('PUT', '/ext/api/browser', body()); d.clean(); toast('起動時に開くブラウザを保存しました（次に ladytube.bat で起動したときから）', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     const test = async () => {
@@ -111,32 +126,33 @@ export function ExtBrowserSettings() {
         catch (e) { toast('開けません: ' + e.message, 'error'); }
     };
     return (
-        <Section title="起動時に開くブラウザ" icon="globe">
+        <Section title="起動時に開くブラウザ" icon="globe" bind={d.bind}>
             <div style={desc('0.6rem')}>ladytube.bat で起動したときに LadyTube を開くブラウザです。ライブラリを切り替えたときの再起動では開きません。</div>
             {!isLocalPC ? <div style={desc('0.6rem')}>{'表示と変更は、' + PC_ONLY + '。'}</div>
                 : !data ? <div style={desc('0.6rem')}>ブラウザを調べています...</div>
                     : <>
                         {data.error && <div style={desc('0.6rem')}>{'この PC のブラウザを読めませんでした（' + data.error + '）。場所を指定してください。'}</div>}
                         <div className="wlext-field">
-                            <label>開くブラウザ</label>
-                            <select className="wlext-input" value={pick} onChange={e => setPick(e.target.value)}>
+                            <label htmlFor={id + 'p'}>開くブラウザ</label>
+                            <select id={id + 'p'} className="wlext-input" value={pick} onChange={e => setPick(e.target.value)}>
                                 <option value="default">既定のブラウザ</option>
                                 {(data.browsers || []).map(b => <option key={b.path} value={'exe:' + b.path}>{b.name}</option>)}
                                 <option value="custom">場所を指定（.exe）</option>
                                 <option value="none">開かない</option>
                             </select>
                         </div>
-                        {pick === 'custom' && <div className="wlext-field"><label>ブラウザの場所</label>
-                            <input className="wlext-input" value={custom} onChange={e => setCustom(e.target.value)} placeholder="C:\Program Files\Google\Chrome\Application\chrome.exe" /></div>}
+                        {pick === 'custom' && <div className="wlext-field"><label htmlFor={id + 'c'}>ブラウザの場所</label>
+                            <input id={id + 'c'} className="wlext-input" value={custom} onChange={e => setCustom(e.target.value)} placeholder="C:\Program Files\Google\Chrome\Application\chrome.exe" /></div>}
                         {pick.startsWith('exe:') && <div style={desc('0.6rem')}>{pick.slice(4)}</div>}
-                        {isExe && <div className="wlext-field"><label>起動のオプション（任意）</label>
-                            <input className="wlext-input" value={args} onChange={e => setArgs(e.target.value)} placeholder={'例: --profile-directory="Profile 2"'} />
+                        {isExe && <div className="wlext-field"><label htmlFor={id + 'g'}>起動のオプション（任意）</label>
+                            <input id={id + 'g'} className="wlext-input" value={args} onChange={e => setArgs(e.target.value)} placeholder={'例: --profile-directory="Profile 2"'} />
                             <div style={{ ...desc('0'), marginTop: '0.3rem' }}>
                                 URL の前に渡します。空白を含むときは "…" で囲みます。プライベートウィンドウは Chrome・Brave・Vivaldi が --incognito、Edge が --inprivate、Firefox 系が -private-window です（プライベートウィンドウでは、テーマや表示形式などの画面の設定がブラウザに残りません）。
                             </div>
                         </div>}
                         <div className="wlext-inline">
                             <button className="wlext-btn wlext-btn-primary" onClick={save}>保存</button>
+                            <UnsavedMark d={d} />
                             <button className="wlext-btn" onClick={test}>今の入力内容で開いて試す</button>
                         </div>
                     </>}
@@ -150,10 +166,11 @@ const RULE_SAMPLE = { model_no: 'ABC-123', title: 'タイトル', performers: ['
 
 export function ExtFileRuleSettings() {
     const [rule, setRule] = useState(null);   // null = 読み込み中
-    const onFetch = useRef(null);
+    const onFetch = useRef(null), id = useId();
+    const d = useUnsaved('fileRule', 'ファイル名のルール');
     useEffect(() => { extSettings().then(s => { setRule(s.rename_rule || DEFAULT_RULE); onFetch.current.checked = !!s.rename_on_fetch; }, () => setRule(DEFAULT_RULE)); }, []);
     const save = async () => {
-        try { await extSend('POST', '/ext/api/settings', { rename_rule: rule }); toast('ファイル名のルールを保存しました', 'success'); }
+        try { await extSend('POST', '/ext/api/settings', { rename_rule: rule }); d.clean(); toast('ファイル名のルールを保存しました', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     const saveOnFetch = async (e) => {
@@ -163,16 +180,20 @@ export function ExtFileRuleSettings() {
     };
     const sample = rule === null ? '' : ruleStem(rule, RULE_SAMPLE, 'ABC-123_2');
     return (
-        <Section title="ファイル名のルール" icon="pencil">
+        <Section title="ファイル名のルール" icon="pencil" bind={d.bind}>
             <div style={desc('0.6rem')}>動画のファイル名を変えるときの名前の作り方です。動画ページの「動画ファイル名」の変更ボタンの「ルールで作る」、一括操作の「ファイル名をルールで変更」、FANZA の確認画面の「ファイル名」の行で使います。名前を変えられるのは、サーバーを動かしている PC からだけです。</div>
-            <div className="wlext-inline">
-                <input className="wlext-input" value={rule ?? ''} onChange={e => setRule(e.target.value)} placeholder={DEFAULT_RULE} disabled={rule === null} />
-                <button className="wlext-btn wlext-btn-primary" onClick={save} disabled={rule === null}>保存</button>
+            <div className="wlext-field">
+                <label htmlFor={id}>名前の作り方</label>
+                <div className="wlext-inline">
+                    <input id={id} className="wlext-input" value={rule ?? ''} onChange={e => setRule(e.target.value)} placeholder={DEFAULT_RULE} disabled={rule === null} />
+                    <button className="wlext-btn wlext-btn-primary" onClick={save} disabled={rule === null}>保存</button>
+                    <UnsavedMark d={d} />
+                </div>
             </div>
             <div style={desc('0.3rem')}>{'使える項目: ' + NAME_FIELDS.map(f => '{' + f + '}').join(' ')}</div>
             <div style={desc('0.3rem')}>{'例: ' + (sample ? sample + '.mp4' : '（項目が空なので名前を作れません）') + '　（ABC-123_2.mp4 の場合）'}</div>
             <div style={desc('0.6rem')}>今の名前の末尾のパート番号（_2 など）は自動で付けます。タイトルは60文字、出演者は3人までで、ファイル名に使えない文字は全角に置き換えます。拡張子は変わりません。</div>
-            <label style={{ fontSize: '0.85rem', cursor: 'pointer', display: 'block', margin: '0.2rem 0' }}><input ref={onFetch} type="checkbox" onChange={saveOnFetch} />{' 動画情報を取得したら、ファイル名もルールで変える'}</label>
+            <label style={{ fontSize: '0.85rem', cursor: 'pointer', display: 'block', margin: '0.2rem 0' }}><input ref={onFetch} type="checkbox" data-wlext-nodirty onChange={saveOnFetch} />{' 動画情報を取得したら、ファイル名もルールで変える'}</label>
             <div style={desc('0.5rem')}>一括取得とスキャン後の自動取得で、項目を埋めた動画の名前を変えます。1本ずつの確認画面では、「ファイル名」の行の最初のチェックになります。</div>
         </Section>
     );
@@ -232,6 +253,7 @@ const RELATED_FIELDS = [
 export function ExtRelatedSettings() {
     const grid = useRef(null);
     const [result, setResult] = useState('');
+    const d = useUnsaved('related', '関連動画（重み付け）');
     const inputs = () => grid.current.querySelectorAll('input');
     useEffect(() => {
         extGet('/ext/api/related/weights').then(d => {
@@ -245,26 +267,28 @@ export function ExtRelatedSettings() {
         return w;
     };
     const save = async () => {
-        try { await extSend('PUT', '/ext/api/related/weights', { weights: collect() }); toast('重み付けを保存しました（関連動画は順次再計算されます）', 'success'); }
+        try { await extSend('PUT', '/ext/api/related/weights', { weights: collect() }); d.clean(); toast('重み付けを保存しました（関連動画は順次再計算されます）', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     const rebuild = async () => {
         setResult('全再計算中... しばらくお待ちください');
         try {
             await extSend('PUT', '/ext/api/related/weights', { weights: collect() });
+            d.clean();
             const r = await extSend('POST', '/ext/api/related/rebuild', {});
             setResult('全再計算が完了しました（対象 ' + r.count + ' 件）');
             toast('関連動画を再計算しました', 'success');
         } catch (e) { setResult('エラー: ' + e.message); toast('再計算に失敗: ' + e.message, 'error'); }
     };
     return (
-        <Section title="関連動画（重み付け）" icon="layers">
+        <Section title="関連動画（重み付け）" icon="layers" bind={d.bind}>
             <div style={desc('0.6rem')}>動画ページの「関連動画」を、詳細情報（シリーズ・出演者・メーカー等）の一致度で選びます。各項目の点数（重み）を調整できます（0 でその項目は無視）。シリーズ最重視が既定です。保存すると以後の表示に反映され（必要時に再計算）、「全再計算」で全動画を今すぐ計算し直します（横断的な変更も反映）。</div>
             <div ref={grid} className="wlext-related-grid">
                 {RELATED_FIELDS.map(([key, label]) => <label key={key} className="wlext-related-field"><span>{label}</span><input className="wlext-input" type="number" step="1" /></label>)}
             </div>
             <div className="wlext-inline" style={{ marginTop: '0.6rem' }}>
                 <button className="wlext-btn wlext-btn-primary" onClick={save}>保存</button>
+                <UnsavedMark d={d} />
                 <button className="wlext-btn" onClick={rebuild}>全再計算</button>
             </div>
             <div style={resultStyle}>{result}</div>
@@ -331,7 +355,7 @@ export function ExtBackupSettings() {
             <div style={desc('0.6rem')}>LadyTube が追加したデータ（動画の詳細情報・出演者情報と画像・出演者タグのプリセット・タグ付与ルール・ブックマーク・各種設定）を JSON で書き出し／復元します。動画ファイル自体と、タグ・再生回数などのデータは含みません。</div>
             {!isLocalPC && <div style={desc('0.6rem')}>{'バックアップの書き出しと復元は、' + PC_ONLY + '。'}</div>}
             <div className="wlext-inline" style={{ marginBottom: '0.6rem' }}><button className="wlext-btn wlext-btn-primary" onClick={doExport} disabled={!isLocalPC}>エクスポート</button></div>
-            <input type="file" accept=".json,application/json" onChange={onFile} disabled={!isLocalPC} />
+            <input type="file" accept=".json,application/json" aria-label="復元するバックアップの JSON ファイル" onChange={onFile} disabled={!isLocalPC} />
             <div style={{ fontSize: '0.82rem', margin: '0.5rem 0', color: 'var(--text-secondary,#777)' }}>{status}</div>
             <div className="wlext-inline"><button className="wlext-btn" onClick={doImport} disabled={!isLocalPC}>インポート（復元）</button></div>
             <div style={resultStyle}>{result}</div>
@@ -347,6 +371,7 @@ export function ExtHomeSettings() {
     const [lay, setLay] = useState(null);   // { carousel, menu, rows: [{ key, r }] }。null は読み込み中
     const [saved, setSaved] = useState([]);
     const pick = useRef(null);
+    const d = useUnsaved('home', 'ホーム画面');
     useEffect(() => {
         const done = (l) => {
             setLay(withKeys(l));
@@ -355,20 +380,22 @@ export function ExtHomeSettings() {
         loadHomeLayout().then(done, () => done(normalizeHomeLayout(null)));
         loadSavedSearches().then(setSaved, () => { });
     }, []);
-    const setRow = (i, patch) => setLay(l => ({ ...l, rows: l.rows.map((x, j) => (j === i ? { ...x, r: { ...x.r, ...patch } } : x)) }));
-    const move = (i, d) => setLay(l => { const a = l.rows.slice(); [a[i], a[i + d]] = [a[i + d], a[i]]; return { ...l, rows: a }; });
+    // 人が変えたときの更新 (読み込みの setLay は「未保存」にしない)
+    const edit = (fn) => { d.touch(); setLay(fn); };
+    const setRow = (i, patch) => edit(l => ({ ...l, rows: l.rows.map((x, j) => (j === i ? { ...x, r: { ...x.r, ...patch } } : x)) }));
+    const move = (i, dir) => edit(l => { const a = l.rows.slice(); [a[i], a[i + dir]] = [a[i + dir], a[i]]; return { ...l, rows: a }; });
     const addSaved = () => {
         const s = saved[pick.current.value];
-        if (s) setLay(l => ({ ...l, rows: [...l.rows, { key: ++homeKey, r: { type: 'saved', show: true, name: s.name, count: 8, q: s.q, sort: s.sort, path: s.path } }] }));
+        if (s) edit(l => ({ ...l, rows: [...l.rows, { key: ++homeKey, r: { type: 'saved', show: true, name: s.name, count: 8, q: s.q, sort: s.sort, path: s.path } }] }));
     };
     const save = async () => {
         if (lay.rows.some(x => x.r.type === 'saved' && !x.r.name.trim())) { toast('名前が空の行があります', 'error'); return; }
-        try { await saveHomeLayout({ carousel: lay.carousel, menu: lay.menu, rows: lay.rows.map(x => x.r) }); toast('ホーム画面を保存しました', 'success'); }
+        try { await saveHomeLayout({ carousel: lay.carousel, menu: lay.menu, rows: lay.rows.map(x => x.r) }); d.clean(); toast('ホーム画面を保存しました', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     const about = (r) => (r.type === 'saved' ? '保存した検索: ' + savedSummary(r) : HOME_ROWS[r.type].about);
     const check = (key, label) => (
-        <label className="wlext-home-check"><input type="checkbox" checked={lay[key]} onChange={(e) => setLay(l => ({ ...l, [key]: e.target.checked }))} />{label}</label>
+        <label className="wlext-home-check"><input type="checkbox" checked={lay[key]} onChange={(e) => edit(l => ({ ...l, [key]: e.target.checked }))} />{label}</label>
     );
     return (
         <Section title="ホーム画面" icon="layout-grid" id="home-layout">
@@ -380,26 +407,27 @@ export function ExtHomeSettings() {
                     {lay.rows.map((x, i) => (
                         <div key={x.key} className="wlext-saved-row wlext-home-row" style={{ opacity: x.r.show ? 1 : 0.6 }}>
                             <input type="checkbox" checked={x.r.show} onChange={(e) => setRow(i, { show: e.target.checked })} title="ホームに出す" />
-                            <input className="wlext-input" value={x.r.name} placeholder={x.r.type === 'saved' ? '' : homeRowName({ type: x.r.type })} onChange={(e) => setRow(i, { name: e.target.value })} />
+                            <input className="wlext-input" aria-label="行の名前" value={x.r.name} placeholder={x.r.type === 'saved' ? '' : homeRowName({ type: x.r.type })} onChange={(e) => setRow(i, { name: e.target.value })} />
                             <select className="wlext-rule-select" value={x.r.count} onChange={(e) => setRow(i, { count: Number(e.target.value) })} title="出す本数">
                                 {HOME_COUNTS.map(n => <option key={n} value={n}>{n + '本'}</option>)}
                             </select>
                             <span className="wlext-saved-sum" title={about(x.r)}>{about(x.r)}</span>
                             <button className="wlext-btn" disabled={i === 0} onClick={() => move(i, -1)} title="上へ">↑</button>
                             <button className="wlext-btn" disabled={i === lay.rows.length - 1} onClick={() => move(i, 1)} title="下へ">↓</button>
-                            <button className="wlext-btn" style={x.r.type === 'saved' ? undefined : { visibility: 'hidden' }} onClick={() => setLay(l => ({ ...l, rows: l.rows.filter((_, j) => j !== i) }))} title="削除"><Icon name="trash" size={14} /></button>
+                            <button className="wlext-btn" style={x.r.type === 'saved' ? undefined : { visibility: 'hidden' }} onClick={() => edit(l => ({ ...l, rows: l.rows.filter((_, j) => j !== i) }))} title="削除"><Icon name="trash" size={14} /></button>
                         </div>
                     ))}
                 </div>
                 <div className="wlext-inline" style={{ marginTop: '0.6rem' }}>
                     {saved.length ? <>
-                        <select ref={pick} className="wlext-rule-select">{saved.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select>
+                        <select ref={pick} className="wlext-rule-select" aria-label="行に足す保存した検索" data-wlext-nodirty>{saved.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select>
                         <button className="wlext-btn" onClick={addSaved}>保存した検索を行に足す</button>
                     </> : <span style={desc(0)}>検索画面の「この条件を保存」で保存した検索も、行として足せます。</span>}
                 </div>
                 <div className="wlext-inline" style={{ marginTop: '0.6rem' }}>
                     <button className="wlext-btn wlext-btn-primary" onClick={save}>保存</button>
-                    <button className="wlext-btn" onClick={() => setLay(withKeys(normalizeHomeLayout(null)))} title="最新動画・続きを見る・最近再生した動画の3つの行に戻します（保存を押すまでは変わりません）">既定に戻す</button>
+                    <UnsavedMark d={d} />
+                    <button className="wlext-btn" onClick={() => edit(() => withKeys(normalizeHomeLayout(null)))} title="最新動画・続きを見る・最近再生した動画の3つの行に戻します（保存を押すまでは変わりません）">既定に戻す</button>
                 </div>
             </>}
         </Section>
@@ -413,14 +441,17 @@ const savedSummary = (s) => [s.q || '（検索語なし）', s.path ? 'フォル
 let savedKey = 0;
 export function ExtSavedSearchSettings() {
     const [rows, setRows] = useState(null);   // [{ key, s }]。null は読み込み中
+    const d = useUnsaved('savedSearch', '保存した検索');
     useEffect(() => {
         loadSavedSearches().then(list => setRows(list.map(s => ({ key: ++savedKey, s }))), () => setRows([]));
     }, []);
-    const move = (i, d) => setRows(rs => { const a = rs.slice(); [a[i], a[i + d]] = [a[i + d], a[i]]; return a; });
-    const rename = (i, name) => setRows(rs => rs.map((r, j) => (j === i ? { ...r, s: { ...r.s, name } } : r)));
+    // 人が変えたときの更新 (読み込みの setRows は「未保存」にしない)
+    const edit = (fn) => { d.touch(); setRows(fn); };
+    const move = (i, dir) => edit(rs => { const a = rs.slice(); [a[i], a[i + dir]] = [a[i + dir], a[i]]; return a; });
+    const rename = (i, name) => edit(rs => rs.map((r, j) => (j === i ? { ...r, s: { ...r.s, name } } : r)));
     const save = async () => {
         if (rows.some(r => !r.s.name.trim())) { toast('名前が空の行があります', 'error'); return; }
-        try { await saveSavedSearches(rows.map(r => r.s)); toast('保存した検索を更新しました', 'success'); }
+        try { await saveSavedSearches(rows.map(r => r.s)); d.clean(); toast('保存した検索を更新しました', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     return (
@@ -429,14 +460,14 @@ export function ExtSavedSearchSettings() {
             {rows && !rows.length && <div style={desc('0.6rem')}>保存した検索はありません。</div>}
             {rows && rows.map((r, i) => (
                 <div key={r.key} className="wlext-saved-row">
-                    <input className="wlext-input" value={r.s.name} onChange={(e) => rename(i, e.target.value)} />
+                    <input className="wlext-input" aria-label="保存した検索の名前" value={r.s.name} onChange={(e) => rename(i, e.target.value)} />
                     <span className="wlext-saved-sum" title={savedSummary(r.s)}>{savedSummary(r.s)}</span>
                     <button className="wlext-btn" disabled={i === 0} onClick={() => move(i, -1)} title="上へ">↑</button>
                     <button className="wlext-btn" disabled={i === rows.length - 1} onClick={() => move(i, 1)} title="下へ">↓</button>
-                    <button className="wlext-btn" onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} title="削除"><Icon name="trash" size={14} /></button>
+                    <button className="wlext-btn" onClick={() => edit(rs => rs.filter((_, j) => j !== i))} title="削除"><Icon name="trash" size={14} /></button>
                 </div>
             ))}
-            {rows && <div className="wlext-inline" style={{ marginTop: '0.6rem' }}><button className="wlext-btn wlext-btn-primary" onClick={save}>保存</button></div>}
+            {rows && <div className="wlext-inline" style={{ marginTop: '0.6rem' }}><button className="wlext-btn wlext-btn-primary" onClick={save}>保存</button><UnsavedMark d={d} /></div>}
         </Section>
     );
 }
@@ -449,7 +480,8 @@ export function ExtTagRuleSettings() {
     const [rows, setRows] = useState([]);   // [{ key, rule }]
     const [result, setResult] = useState('');
     const host = useRef(null), sync = useRef(null);
-    const add = (rule) => setRows(rs => [...rs, { key: ++ruleKey, rule: rule || {} }]);
+    const d = useUnsaved('tagRule', '出演者タグ 自動付与ルール');
+    const add = (rule) => { d.touch(); setRows(rs => [...rs, { key: ++ruleKey, rule: rule || {} }]); };
     useEffect(() => {
         extGet('/ext/api/performer-tag-rules').then(rules => {
             const list = Array.isArray(rules) && rules.length ? rules : [{ field: 'height', op: '>=', value: '170', tag: '高身長' }];
@@ -461,39 +493,41 @@ export function ExtTagRuleSettings() {
         return { field: sels[0].value, op: sels[1].value, value: ins[0].value.trim(), tag: ins[1].value.trim() };
     }).filter(r => r.field && r.op && r.tag && r.value !== '');
     const save = async () => {
-        try { await extSend('PUT', '/ext/api/performer-tag-rules', { rules: collect() }); toast('ルールを保存しました', 'success'); }
+        try { await extSend('PUT', '/ext/api/performer-tag-rules', { rules: collect() }); d.clean(); toast('ルールを保存しました', 'success'); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     const apply = async () => {
         try {
             await extSend('PUT', '/ext/api/performer-tag-rules', { rules: collect() });   // 念のため保存してから適用
+            d.clean();
             const r = await extSend('POST', '/ext/api/performer-tag-rules/apply', { sync: sync.current.checked });
             setResult(`ルール適用完了\n付与: ${r.tagsAdded} 件 / 解除: ${r.tagsRemoved} 件 / 変更出演者: ${r.performersChanged} 名（ルール ${r.rules} 件）`);
             toast('タグを付与しました', 'success');
         } catch (e) { setResult('エラー: ' + e.message); toast('適用に失敗: ' + e.message, 'error'); }
     };
-    const select = (options, value) => (
-        <select className="wlext-rule-select" defaultValue={value}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+    const select = (options, value, label) => (
+        <select className="wlext-rule-select" aria-label={label} defaultValue={value}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     );
     return (
-        <Section title="出演者タグ 自動付与ルール" icon="tag">
+        <Section title="出演者タグ 自動付与ルール" icon="tag" bind={d.bind}>
             <div style={desc('0.6rem')}>条件に合う出演者へ自動でタグを付けます（例: 身長 ≧ 170 → 高身長）。「適用」で全出演者に一括付与します（出演者情報の取込時にも自動で付与されます）。</div>
             <div ref={host} className="wlext-rules">
                 {rows.map(({ key, rule }) => (
                     <div key={key} className="wlext-rule-row">
-                        {select(RULE_FIELDS, rule.field || 'height')}
-                        {select(RULE_OPS, rule.op || '>=')}
-                        <input className="wlext-input wlext-rule-val" defaultValue={rule.value != null ? rule.value : ''} />
+                        {select(RULE_FIELDS, rule.field || 'height', '条件の項目')}
+                        {select(RULE_OPS, rule.op || '>=', '条件の比べ方')}
+                        <input className="wlext-input wlext-rule-val" aria-label="条件の値" defaultValue={rule.value != null ? rule.value : ''} />
                         <span style={{ color: 'var(--text-secondary,#888)' }}>→</span>
-                        <input className="wlext-input wlext-rule-tag" defaultValue={rule.tag || ''} placeholder="付与するタグ" />
-                        <button className="wlext-btn" title="削除" onClick={() => setRows(rs => rs.filter(r => r.key !== key))}>×</button>
+                        <input className="wlext-input wlext-rule-tag" aria-label="付与するタグ" defaultValue={rule.tag || ''} placeholder="付与するタグ" />
+                        <button className="wlext-btn" title="削除" onClick={() => { d.touch(); setRows(rs => rs.filter(r => r.key !== key)); }}>×</button>
                     </div>
                 ))}
             </div>
             <div style={{ margin: '0.5rem 0' }}><button className="wlext-btn" onClick={() => add({})}>＋ ルールを追加</button></div>
-            <label style={{ fontSize: '0.82rem', cursor: 'pointer', display: 'block', margin: '0.3rem 0' }}><input ref={sync} type="checkbox" />{' 条件に合わない出演者から、ルールのタグを外す（同期）'}</label>
+            <label style={{ fontSize: '0.82rem', cursor: 'pointer', display: 'block', margin: '0.3rem 0' }}><input ref={sync} type="checkbox" data-wlext-nodirty />{' 条件に合わない出演者から、ルールのタグを外す（同期）'}</label>
             <div className="wlext-inline">
                 <button className="wlext-btn" onClick={save}>ルールを保存</button>
+                <UnsavedMark d={d} />
                 <button className="wlext-btn wlext-btn-primary" onClick={apply}>適用</button>
             </div>
             <div style={resultStyle}>{result}</div>

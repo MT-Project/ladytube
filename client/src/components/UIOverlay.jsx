@@ -2,6 +2,7 @@ import React from 'react';
 import { X, CheckCircle, AlertCircle, Info } from 'lucide-react';
 import { css } from '@linaria/core';
 import { theme } from '../theme';
+import { pressable } from '../utils/pressable';
 
 // Linaria styles
 // Linaria styles
@@ -92,14 +93,14 @@ const styles = {
     `,
     confirmButton: css`
         padding: 0.3rem 1rem;
-        background-color: ${theme.colors.accent.primary};
+        background-color: ${theme.colors.accent.solid};
         color: white;
         border: none;
         border-radius: 2px;
         cursor: pointer;
         font-size: 0.875rem;
         &:hover {
-            background-color: ${theme.colors.accent.hover};
+            background-color: ${theme.colors.accent.solidHover};
         }
     `,
     displaySettingsDialog: css`
@@ -153,7 +154,7 @@ const styles = {
         transition: background-color 0.2s;
         flex-shrink: 0;
         &.active {
-            background-color: ${theme.colors.accent.primary};
+            background-color: ${theme.colors.accent.solid};
         }
     `,
     switchThumb: css`
@@ -259,7 +260,7 @@ export default function UIOverlay({
                                 <span className={styles.settingsLabel}>拡張子を表示する</span>
                                 <div
                                     className={`${styles.switchTrack} ${showExtension ? 'active' : ''}`}
-                                    onClick={toggleExtension}
+                                    onClick={toggleExtension} {...pressable()} role="switch" aria-checked={!!showExtension} aria-label="拡張子を表示する"
                                 >
                                     <div className={`${styles.switchThumb} ${showExtension ? 'active' : ''}`} />
                                 </div>
@@ -269,7 +270,7 @@ export default function UIOverlay({
                                 <span className={styles.settingsLabel}>クイックサムネイルボタンを表示する</span>
                                 <div
                                     className={`${styles.switchTrack} ${showThumbnailButton ? 'active' : ''}`}
-                                    onClick={toggleThumbnailButton}
+                                    onClick={toggleThumbnailButton} {...pressable()} role="switch" aria-checked={!!showThumbnailButton} aria-label="クイックサムネイルボタンを表示する"
                                 >
                                     <div className={`${styles.switchThumb} ${showThumbnailButton ? 'active' : ''}`} />
                                 </div>
@@ -279,7 +280,7 @@ export default function UIOverlay({
                                 <span className={styles.settingsLabel}>動画表示名で表示する</span>
                                 <div
                                     className={`${styles.switchTrack} ${showDisplayName ? 'active' : ''}`}
-                                    onClick={toggleDisplayName}
+                                    onClick={toggleDisplayName} {...pressable()} role="switch" aria-checked={!!showDisplayName} aria-label="動画表示名で表示する"
                                 >
                                     <div className={`${styles.switchThumb} ${showDisplayName ? 'active' : ''}`} />
                                 </div>

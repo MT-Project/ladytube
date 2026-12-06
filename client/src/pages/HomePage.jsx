@@ -13,6 +13,7 @@ import { Search, QrCode, X, Image, Calendar, Folder } from 'lucide-react';
 import { Icon } from '../components/ExtIcon';
 import ExtSlot from '../components/ExtSlot';
 import { savedSearchHref, useSavedSearches } from '../utils/savedSearches';
+import { pressable } from '../utils/pressable';
 import { homeRowName, homeRowQuery, loadHomeLayout, normalizeHomeLayout } from '../utils/homeLayout';
 
 // LadyTube: QR コードの部品は、ダイアログを開いたときに読む (最初に読む JS を軽くする)
@@ -60,7 +61,7 @@ const styles = {
         color: ${theme.colors.text.secondary};
         text-decoration: none;
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
     `,
     emptyMessage: css`
@@ -97,7 +98,7 @@ const styles = {
         border: none;
         background: transparent;
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
             background: ${theme.colors.bg.hover};
         }
     `,
@@ -353,7 +354,7 @@ export default function HomePage() {
                     ))}
                     <span
                         className={styles.menuItem}
-                        onClick={() => setShowQR(true)}
+                        onClick={() => setShowQR(true)} {...pressable()}
                     >
                         <QrCode size={13} />
                         QRコード

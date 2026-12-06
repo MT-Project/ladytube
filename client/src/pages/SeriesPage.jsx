@@ -6,14 +6,16 @@
 // ルールのあるシリーズには、付けるタグを名前の下に出す
 // v3.2.1 までは拡張の server/ext/public/serieslist.js。見た目は拡張のときと同じ womanlive-ext.css のクラス
 import { Fragment, useEffect, useState } from 'react';
-import { ExtListCard, ExtListFabs, ExtListPage, ExtNameList, ExtPageTitle, ExtSortRow, ExtViewToggle } from '../components/ExtListParts';
+import { ExtListCard, ExtListFabs, ExtListPage, ExtNameFilter, ExtNameList, ExtPageTitle, ExtSortRow, ExtViewToggle } from '../components/ExtListParts';
 import { ExtStars } from '../components/ExtCardParts';
 import ExtPresetTagDialog from '../components/ExtPresetTagDialog';
 import { Icon } from '../components/ExtIcon';
 import { extGet, extSend } from '../services/extApi';
 import { storedSort, storedView, searchToken } from '../utils/formatters';
 import { nameCompare } from '../utils/namekey';
+import { useNameFilter } from '../utils/nameFilter';
 import { openExtDialog } from '../utils/extDialog';
+import { pressable } from '../utils/pressable';
 import { loadVideoTagPresets, saveVideoTagPresets } from '../utils/tagPresets';
 import { toast } from '../utils/toast';
 
@@ -85,6 +87,7 @@ export default function SeriesPage() {
     const [view, setView] = useState(() => storedView(VIEW_STORE));
     const [group, setGroup] = useState(() => { try { return localStorage.getItem(GROUP_STORE) === '1'; } catch { return false; } });
     const [multiOnly, setMultiOnly] = useState(false);
+    const f = useNameFilter();
     const [mode, setMode] = useState(false);
     const [selected, setSelected] = useState(() => new Map());
     const sel = { mode, setMode, selected, setSelected };
@@ -129,7 +132,8 @@ export default function SeriesPage() {
     };
     const extraItems = [{ icon: 'tag', label: 'タグを自動で付ける', run: editRules }];
     const multiCount = list.filter(s => s.makers.length > 1).length;
-    const sorted = (multiOnly ? list.filter(s => s.makers.length > 1) : list).slice().sort(compare(order));
+    const base = multiOnly ? list.filter(s => s.makers.length > 1) : list;
+    const sorted = base.filter(s => f.match(s.name)).sort(compare(order));
     const sections = group ? byMaker(sorted) : [{ key: '', label: '', items: sorted }];
     const nameItems = (items) => items.map(s => ({
         id: s.name, name: s.name || '(無題)', count: s.count, title: '「' + s.name + '」で検索', to: searchHref(s),
@@ -139,23 +143,24 @@ export default function SeriesPage() {
         <ExtListPage title="シリーズ一覧">
             <ExtPageTitle icon="library" text={'シリーズ一覧（' + list.length + '件）'} />
             <div className="wlext-plist-controls">
+                <ExtNameFilter f={f} placeholder="シリーズ名" shown={sorted.length} total={base.length} unit="件" />
                 <div className="wlext-plist-ctlrow">
                     <ExtSortRow defs={SORTS} order={order} onChange={setOrder} storeKey={STORE} />
                     <ExtViewToggle view={view} onChange={setView} storeKey={VIEW_STORE} />
                     <div className="wlext-plist-sortrow">
                         <span className="wlext-plist-ctl-label">メーカー:</span>
-                        <div className={'wlext-plist-sortbtn wlext-plist-viewbtn' + (group ? ' active' : '')} onClick={toggleGroup}
+                        <div className={'wlext-plist-sortbtn wlext-plist-viewbtn' + (group ? ' active' : '')} onClick={toggleGroup} {...pressable(group)}
                             title="メーカーごとに見出しを入れて区切る（複数のメーカーにまたがるシリーズは、それぞれに出す）">
                             <Icon name="factory" size={14} /><span>まとめる</span>
                         </div>
                         {(multiCount > 0 || multiOnly) && <div className={'wlext-plist-sortbtn wlext-plist-viewbtn' + (multiOnly ? ' active' : '')}
-                            onClick={() => setMultiOnly(!multiOnly)} title="複数のメーカーにまたがるシリーズだけを出す">
+                            onClick={() => setMultiOnly(!multiOnly)} {...pressable(multiOnly)} title="複数のメーカーにまたがるシリーズだけを出す">
                             <Icon name="layers" size={14} /><span>{'複数のメーカーのみ（' + multiCount + '）'}</span>
                         </div>}
                     </div>
                 </div>
             </div>
-            {!sorted.length ? <div style={muted}>{multiOnly ? '複数のメーカーにまたがるシリーズはありません' : 'シリーズが設定された動画がありません'}</div>
+            {!sorted.length ? <div style={muted}>{f.active ? '名前に合うシリーズはありません' : multiOnly ? '複数のメーカーにまたがるシリーズはありません' : 'シリーズが設定された動画がありません'}</div>
                 : view === 'names'
                     ? sections.map(sec => (
                         <Fragment key={sec.key}>

@@ -40,12 +40,12 @@ const styles = {
         align-items: center;
         gap: 0.4rem;
         margin-top: 1.5rem;
-        color: var(--accent);
+        color: var(--accent-text);
         font-size: 0.85rem;
         text-decoration: none;
         cursor: pointer;
         &:hover {
-            color: ${theme.colors.accent.primary};
+            color: ${theme.colors.accent.text};
         }
     `,
 };

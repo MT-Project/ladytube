@@ -210,7 +210,7 @@ const SettingsDialog = ({
                                     localStorage.setItem('player_subtitles_enabled', newVal.toString());
                                 }}
                                 className={styles.toggle}
-                                style={{ backgroundColor: subtitlesEnabled ? theme.colors.accent.primary : '#4b5563' }}
+                                style={{ backgroundColor: subtitlesEnabled ? theme.colors.accent.solid : '#4b5563' }}
                             >
                                 <div className={styles.toggleKnob} style={{ left: subtitlesEnabled ? '22px' : '2px' }}></div>
                             </div>
@@ -227,7 +227,7 @@ const SettingsDialog = ({
                                     localStorage.setItem('player_auto_fullscreen', newVal.toString());
                                 }}
                                 className={styles.toggle}
-                                style={{ backgroundColor: autoFullScreen ? theme.colors.accent.primary : '#4b5563' }}
+                                style={{ backgroundColor: autoFullScreen ? theme.colors.accent.solid : '#4b5563' }}
                             >
                                 <div className={styles.toggleKnob} style={{ left: autoFullScreen ? '22px' : '2px' }}></div>
                             </div>
@@ -243,7 +243,7 @@ const SettingsDialog = ({
                                     localStorage.setItem('wlext_autonext', autoNext ? '0' : '1');
                                 }}
                                 className={styles.toggle}
-                                style={{ backgroundColor: autoNext ? theme.colors.accent.primary : '#4b5563' }}
+                                style={{ backgroundColor: autoNext ? theme.colors.accent.solid : '#4b5563' }}
                             >
                                 <div className={styles.toggleKnob} style={{ left: autoNext ? '22px' : '2px' }}></div>
                             </div>
@@ -258,7 +258,7 @@ const SettingsDialog = ({
                                     setQueueOn(!queueOn);
                                 }}
                                 className={styles.toggle}
-                                style={{ backgroundColor: queueOn ? theme.colors.accent.primary : '#4b5563' }}
+                                style={{ backgroundColor: queueOn ? theme.colors.accent.solid : '#4b5563' }}
                             >
                                 <div className={styles.toggleKnob} style={{ left: queueOn ? '22px' : '2px' }}></div>
                             </div>
@@ -324,7 +324,7 @@ const SettingsDialog = ({
                                     }
                                 }}
                                 className={styles.toggle}
-                                style={{ backgroundColor: hwDecode ? theme.colors.accent.primary : '#4b5563' }}
+                                style={{ backgroundColor: hwDecode ? theme.colors.accent.solid : '#4b5563' }}
                             >
                                 <div className={styles.toggleKnob} style={{ left: hwDecode ? '22px' : '2px' }}></div>
                             </div>

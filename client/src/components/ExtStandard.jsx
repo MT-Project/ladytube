@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, RectangleHorizontal, PanelRight } from 'lucide-react';
 import { ExtStdRelated, ExtStdSeries } from './ExtVideoRow';
+import { pressable } from '../utils/pressable';
 
 const TAB_KEY = 'wlext_std_tab';
 const WIDE = '(min-width: 1000px)';
@@ -142,13 +143,13 @@ export default function ExtStandard({ vid, standard, imageListOpen, relatedIds, 
     return createPortal(
         <>
             <div className="wlext-std-head">
-                <div className="wlext-std-arrow" title="前の項目" onClick={() => step(-1)}><ChevronLeft size={18} /></div>
+                <div className="wlext-std-arrow" title="前の項目" aria-label="前の項目" onClick={() => step(-1)} {...pressable()}><ChevronLeft size={18} /></div>
                 <div className="wlext-std-chips" ref={chipsRef}>
                     {visible.map(t => (
-                        <div key={t.key} className={'wlext-std-chip' + (t.key === curTab ? ' active' : '')} onClick={() => select(t.key)}>{t.label}</div>
+                        <div key={t.key} className={'wlext-std-chip' + (t.key === curTab ? ' active' : '')} onClick={() => select(t.key)} {...pressable(t.key === curTab)}>{t.label}</div>
                     ))}
                 </div>
-                <div className="wlext-std-arrow" title="次の項目" onClick={() => step(1)}><ChevronRight size={18} /></div>
+                <div className="wlext-std-arrow" title="次の項目" aria-label="次の項目" onClick={() => step(1)} {...pressable()}><ChevronRight size={18} /></div>
             </div>
             <div className="wlext-std-pane" data-pane="series">{seriesFor && <ExtStdSeries key={seriesFor} vid={seriesFor} />}</div>
             <div className="wlext-std-pane" data-pane="related">
