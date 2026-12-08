@@ -9,6 +9,7 @@ const express = require('express');
 const { db, initSchema, getSetting } = require('./db');
 const modelno = require('./modelno');
 const rename = require('./rename');
+const filemarks = require('./filemarks');
 const cover = require('./routes/cover');
 const meta = require('./routes/meta');
 const search = require('./routes/search');
@@ -117,6 +118,13 @@ module.exports = function setupExt(app) {
                     const r = modelno.fillAllMissing();
                     console.log(`[LadyTube] スキャン後の品番設定: ${r.set}件設定 / ${r.nomatch}件は規則に合わず`);
                 } catch (e) { console.error('[ext modelno scan]', e); }
+                // 名前にカスタム (ファイル名のルールの {カスタムN}。filemarks.js) の文字のある動画に、表のジャンルやタグを足す。増えた動画だけ (手で外したものを戻さない)
+                try {
+                    if (before !== null) {
+                        const r = filemarks.applyToNew(before);
+                        if (r.files) console.log(`[LadyTube] スキャン後のファイル名のカスタム: ${r.files}本にジャンル${r.genres}件・タグ${r.tags}件を足しました`);
+                    }
+                } catch (e) { console.error('[ext filemarks scan]', e); }
                 try {
                     if (before !== null && getSetting('ext_dmm_auto_fetch', true) && getSetting('ext_dmm_api_id', '') && getSetting('ext_dmm_affiliate_id', '')) {
                         body.ext_fetch_ids = db.prepare(`SELECT f.id FROM files f JOIN ext_video_meta e ON e.hash = f.hash
@@ -137,6 +145,11 @@ module.exports = function setupExt(app) {
     });
     app.post('/ext/api/rename/rule', pcOnly('ファイル名の変更'), (req, res) => {
         try { const b = req.body || {}; res.json({ items: b.dryRun ? rename.ruleTargets(b.ids) : rename.applyRule(b.ids) }); } catch (e) { renameFail(res, e); }
+    });
+    // 名前にカスタムの文字のある動画に、表のジャンルやタグを足す (v3.22.0。filemarks.js)。{ ids } = 選んだ動画 (一括操作とリスト表示の⋮)、{ all: true } = 全動画 (管理画面)
+    app.post('/ext/api/rename/marks/apply', (req, res) => {
+        try { const b = req.body || {}; res.json(filemarks.applyTo(b.all === true ? null : b.ids)); }
+        catch (e) { console.error('[ext filemarks apply]', e); res.status(500).json({ error: e.message }); }
     });
     // 選んだ動画に、ファイル名から品番を入れる (一括操作とリスト表示の⋮。ExtVideoMenu.jsx)
     app.post('/ext/api/model-no/bulk', (req, res) => {

@@ -3,6 +3,7 @@
 // =============================================================
 const { db, splitList, joinList, hashOfVideo } = require('../db');
 const seriestags = require('./seriestags');
+const filemarks = require('../filemarks');
 const { normalizeUrl } = require('../perfurl.mjs');
 const { hasCover } = require('./cover');   // 本体の画面 (ExtMetaEdit.jsx) と同じもの
 
@@ -10,7 +11,9 @@ const EMPTY = {
     rating: 0, display_name: '', model_no: '', release_date: '',
     series: '', maker: '', label: '',
     directors: [], genres: [], performers: [], summary: '', url: '',
-    tags: []   // 動画のタグ (v3.17.0。保存で自動付与のタグが増えることがあるので、動画ページが保存のあと読み直す)
+    tags: [],  // 動画のタグ (v3.17.0。保存で自動付与のタグが増えることがあるので、動画ページが保存のあと読み直す)
+    // 同じ品番のパートすべてのジャンルとタグ (v3.22.0。ファイル名のカスタムの表があるときだけ。FANZA の確認画面の「ファイル名: 今 → 新」が、サーバーと同じカスタムの文字を作るため)
+    part_genres: [], part_tags: []
 };
 
 function expandPerformers(idsCsvLines) {
@@ -56,6 +59,7 @@ exports.getMeta = (req, res) => {
             meta.summary = row.summary || '';
             meta.url = row.url || '';
         }
+        if (filemarks.load().length) { const g = filemarks.groupValues(file.hash, meta.model_no); meta.part_genres = g.genres; meta.part_tags = g.tags; }
         res.json(meta);
     } catch (e) {
         console.error('[ext meta get]', e);

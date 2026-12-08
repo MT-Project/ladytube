@@ -182,6 +182,22 @@ function addTags(hash, add) {
     return added;
 }
 
+// 動画 (hash) のジャンルに add を足す (filemarks.js)。あるものは足さず、外しもしない (ASCII の大文字小文字は区別しない)。足したジャンルを返す。
+// ジャンルは ext_video_meta.genres (改行区切り。タグと違って前後に改行は付けない)。スキャンしたばかりで行が無い動画には行を作る
+function addGenres(hash, add) {
+    const row = db.prepare('SELECT genres FROM ext_video_meta WHERE hash = ?').get(hash);
+    const cur = splitList(row && row.genres);
+    const lower = (s) => s.replace(/[A-Z]/g, c => c.toLowerCase());
+    const have = new Set(cur.map(lower));
+    const added = [];
+    add.forEach(g => { if (g && !have.has(lower(g))) { have.add(lower(g)); added.push(g); } });
+    if (added.length) {
+        db.prepare(`INSERT INTO ext_video_meta (hash, genres, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(hash) DO UPDATE SET genres = excluded.genres, updated_at = CURRENT_TIMESTAMP`).run(hash, joinList(cur.concat(added)));
+    }
+    return added;
+}
+
 // 画像バッファ先頭のマジックバイトから Content-Type を判定 (PNG/JPEG/GIF 以外は webp とみなす)
 function imageContentType(buf) {
     if (buf[0] === 0x89) return 'image/png';
@@ -216,4 +232,4 @@ const SORT_MAP = {
 let sharp = null;
 try { sharp = require('sharp'); } catch (e) { /* 変換なしでも動作 */ }
 
-module.exports = { db, initSchema, splitList, joinList, getSetting, setSetting, hashOfVideo, addTags, imageContentType, IMG_EXTS, SORT_MAP, sharp };
+module.exports = { db, initSchema, splitList, joinList, getSetting, setSetting, hashOfVideo, addTags, addGenres, imageContentType, IMG_EXTS, SORT_MAP, sharp };

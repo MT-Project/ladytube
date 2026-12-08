@@ -10,7 +10,8 @@
 const fs = require('fs');
 const path = require('path');
 const { db, getSetting, splitList, IMG_EXTS } = require('./db');
-const { ruleStem, DEFAULT_RULE } = require('./filerule.mjs');
+const { ruleStem, marksOf, DEFAULT_RULE } = require('./filerule.mjs');
+const filemarks = require('./filemarks');
 
 const SUB_EXTS = ['.ass', '.vtt', '.srt'];   // 本体 videoService.js の getSubtitle と同じ
 const PATH_MAX = 259;                         // Windows の古いアプリが開ける長さ
@@ -71,27 +72,29 @@ function renameVideo(id, stem) {
     return { id: f.id, from: f.filename, to: stem + ext, moved, warnings };
 }
 
-// ルールに入れる値 (詳細情報から)
-function valuesOf(hash) {
+// ルールに入れる値 (詳細情報から)。markRows: ファイル名のカスタムの表 (filemarks.load。無ければカスタムは空)
+function valuesOf(hash, markRows) {
     const r = db.prepare('SELECT * FROM ext_video_meta WHERE hash = ?').get(hash) || {};
     const name = db.prepare('SELECT name FROM ext_performers WHERE id = ?');
+    const g = markRows.length ? filemarks.groupValues(hash, r.model_no) : null;   // カスタムは同じ品番のパートすべてで決める (パートの名前をそろえる)
     return {
         model_no: r.model_no || '', title: r.display_name || '', maker: r.maker || '', label: r.label || '',
         series: r.series || '', release_date: r.release_date || '',
         performers: splitList(r.performers).map(pid => (name.get(pid) || {}).name).filter(Boolean),
+        marks: g ? marksOf(markRows, g.genres, g.tags) : {},
     };
 }
 
-const currentRule = () => getSetting('ext_rename_rule', '') || DEFAULT_RULE;
+const currentRule = () => getSetting('ext_rename_rule', '') || DEFAULT_RULE;   // {印} のまま保存されていても、ruleStem がカスタム1として読む
 
 // ルールで作る名前の一覧 (変える前の確認用)。[{ id, from, to, status: 'ok'|'same'|'error', error }]
 function ruleTargets(ids) {
-    const rule = currentRule();
+    const rule = currentRule(), markRows = filemarks.load();
     return (ids || []).map(n => parseInt(n, 10)).filter(n => !isNaN(n)).map(id => {
         const f = db.prepare('SELECT id, path, filename, hash FROM files WHERE id = ?').get(id);
         if (!f) return { id, from: '', to: '', status: 'error', error: '動画が見つかりません' };
         const ext = path.extname(f.path);
-        const stem = ruleStem(rule, valuesOf(f.hash), path.basename(f.path, ext));
+        const stem = ruleStem(rule, valuesOf(f.hash, markRows), path.basename(f.path, ext));
         if (!stem) return { id, from: f.filename, to: '', status: 'error', error: 'ルールの項目が空なので名前を作れません' };
         try {
             const c = check(id, stem);

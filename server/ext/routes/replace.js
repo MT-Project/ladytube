@@ -9,6 +9,7 @@ const { db, splitList, joinList, getSetting, setSetting } = require('../db');
 const library = require('../library');
 const seriestags = require('./seriestags');
 const shottags = require('./screenshottags');
+const filemarks = require('../filemarks');
 
 const PRESET_TAGS_KEY = 'preset_tags';
 const TAG_LAYOUT_KEY = 'ext_video_tag_layout';
@@ -60,6 +61,7 @@ function replaceTag(before, after) {
     replaceInStringArraySetting(TAG_LAYOUT_KEY, before, after, true);
     seriestags.renameTag(before, after);   // シリーズから自動で付けるタグ (v3.17.0)
     shottags.renameTag(before, after);     // スクリーンショットのタグ (v3.18.0)
+    filemarks.rename('tag', before, after);   // ファイル名のカスタムの表 (v3.22.0)
     return info.changes;
 }
 
@@ -108,7 +110,7 @@ exports.replace = (req, res) => {
 
         const changed = db.transaction(() => {
             if (kind === 'tag') return replaceTag(before, after);
-            if (kind === 'genre') return replaceListColumn('genres', before, after);
+            if (kind === 'genre') { filemarks.rename('genre', before, after); return replaceListColumn('genres', before, after); }   // カスタムの表も追う (v3.22.0)
             if (kind === 'performer') return replacePerformer(before, after);
             const col = COLUMN_KINDS[kind];
             const n = db.prepare(`UPDATE ext_video_meta SET ${col} = ?, updated_at = CURRENT_TIMESTAMP WHERE ${col} = ?`)
@@ -146,6 +148,7 @@ function deleteTag(name) {
     replaceInStringArraySetting(TAG_LAYOUT_KEY, name, null, true);
     seriestags.dropTag(name);   // シリーズから自動で付けるタグ (v3.17.0)。残すと、次にそのシリーズへ入った動画に消したタグが戻る
     shottags.dropTag(name);     // スクリーンショットのタグ (v3.18.0)
+    filemarks.drop('tag', name);   // ファイル名のカスタムの表 (v3.22.0)
     return info.changes;
 }
 
@@ -190,7 +193,7 @@ exports.remove = (req, res) => {
 
         const videos = db.transaction(() => clean.reduce((sum, t) => {
             if (kind === 'tag') return sum + deleteTag(t);
-            if (kind === 'genre') return sum + deleteFromListColumn('genres', t);
+            if (kind === 'genre') { filemarks.drop('genre', t); return sum + deleteFromListColumn('genres', t); }   // カスタムの表からも外す (v3.22.0)
             if (kind === 'performer') return sum + deletePerformer(t);
             seriestags.dropSeries(t);   // シリーズから自動でタグを付けるルールも消す (v3.17.0)
             return sum + db.prepare('UPDATE ext_video_meta SET series = NULL, updated_at = CURRENT_TIMESTAMP WHERE series = ?').run(t).changes;

@@ -2,6 +2,7 @@
 //  ・選択モードの一括操作の丸ボタン (ExtSelection.jsx): anchor なし。右下に出て、見出しは「N件を一括操作」
 //  ・リスト表示の「⋮」(VideoList.jsx): anchor にボタンの要素を渡すと、その下に出る。まとめたカードなら見出し「まとめた N本を操作」
 // 操作: タグ追加 / 詳細情報編集 / 動画情報を取得 / ブックマーク追加 / スクリーンショットを自動作成 (v3.19.0。ExtAutoShots.jsx) / 品番をファイル名から設定 (v3.11.0) /
+//   ファイル名からジャンル・タグを付ける (v3.22.0。ファイル名のカスタムの表から) /
 //   ファイル名を変更 (1本のとき) かファイル名をルールで変更 (2本以上。どちらも v3.12.0・PC だけ。ExtRename.jsx) / 削除。ids は対象の動画 (まとめたカードは中の動画すべて。呼ぶ側が広げる)。
 // 差し込み口 WL.videoMenuExtras に足した「項目を作る関数 (ids, close) => 要素」は「動画の削除」の上に並ぶ。
 // done は操作が終わったら呼ぶ (選択の解除)。見た目は womanlive-ext.css の .wlext-sel-menu-* / .wlext-bm-dlg-*。
@@ -42,6 +43,15 @@ async function doModelNo(ids) {
     if (r.set) afterAction(null);
 }
 
+// ファイル名のカスタム (管理画面の「ファイル名のルール」の表。server/ext/filemarks.js) から、選んだ動画にジャンルやタグを足す。足すだけで外さない
+async function doNameMarks(ids) {
+    let r;
+    try { r = await extSend('POST', '/ext/api/rename/marks/apply', { ids }); }
+    catch (e) { toast('ジャンル・タグの追加に失敗: ' + e.message, 'error'); return; }
+    toast(r.files ? r.files + '本のファイル名にカスタムの文字がありました（ジャンル ' + r.genres + '件・タグ ' + r.tags + '件を追加）' : 'カスタムの文字のあるファイル名はありませんでした（カスタムの表は、管理画面の「ファイル名のルール」で決めます）', r.genres || r.tags ? 'success' : 'error');
+    if (r.genres || r.tags) afterAction(null);
+}
+
 export default function ExtVideoMenu({ ids, anchor, done, onClose }) {
     const menu = useRef(null);
     const del = useRef(null);
@@ -73,6 +83,7 @@ export default function ExtVideoMenu({ ids, anchor, done, onClose }) {
                 {/* スクリーンショットの自動作成 (v3.19.0)。終わったら一覧のスクリーンショット枚数を読み直す */}
                 <div className="wlext-sel-menu-item" onClick={run((ids) => openAutoShots(ids, () => window.dispatchEvent(new Event('library-updated'))))} {...pressable()}><Icon name="camera" size={15} /><span>スクリーンショットを自動作成</span></div>
                 <div className="wlext-sel-menu-item" onClick={run(doModelNo)} {...pressable()}><Icon name="hash" size={15} /><span>品番をファイル名から設定</span></div>
+                <div className="wlext-sel-menu-item" onClick={run(doNameMarks)} {...pressable()}><Icon name="tag" size={15} /><span>ファイル名からジャンル・タグを付ける</span></div>
                 <div className={'wlext-sel-menu-item' + (isLocalPC ? '' : ' disabled')} title={isLocalPC ? '' : 'ファイル名の変更は、' + PC_ONLY}
                     onClick={run((ids) => (!isLocalPC ? toast('ファイル名の変更は、' + PC_ONLY, 'error') : ids.length === 1 ? openRenameDialog(String(ids[0])) : openRuleRenameDialog(ids)))} {...pressable()}>
                     <Icon name="pencil" size={15} /><span>{ids.length === 1 ? 'ファイル名を変更' : 'ファイル名をルールで変更'}</span></div>

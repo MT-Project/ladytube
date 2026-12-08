@@ -10,6 +10,7 @@ import { currentLibrary, switchLibrary } from '../utils/library';
 import { GOTO_KEY } from './ExtLibraryPill';
 import { openExtDialog } from '../utils/extDialog';
 import { toast } from '../utils/toast';
+import { PcOnly } from './ExtSettingsBits';
 
 const LIB = currentLibrary;
 const MODES = [
@@ -138,8 +139,8 @@ export function ExtLibrarySettings() {
     if (!LIB) return null;
     return (
         <div ref={block} className="wlext-settings-host wlext-settings-section wlext-lib-section">
-            <h2 className="wlext-ext-h3"><Icon name="database" size={16} /><span>ライブラリ</span></h2>
-            <Note>ライブラリごとに、スキャン対象フォルダ・動画・タグ・評価などのメタデータを別々に持ちます。出演者・公開設定・プリセットタグ・FANZA API・出演者タグは全ライブラリ共通です。切り替えと削除は、サーバーを動かしている PC（localhost）からのみ行えます。</Note>
+            <h2 className="wlext-ext-h3"><span className="wlext-h-main"><Icon name="database" size={16} /><span>ライブラリ</span></span><PcOnly title="切り替えと削除は、サーバーを動かしているPCからのみ行えます" /></h2>
+            <Note>ライブラリごとに、スキャン対象フォルダ・動画・タグ・評価などのメタデータを別々に持ちます。出演者・公開設定・プリセットタグ・FANZA API・出演者タグは全ライブラリ共通です。</Note>
             <div className="wlext-lib-warning" style={{ display: msgs.length ? '' : 'none' }}>{msgs.join('\n')}</div>
             <div className="wlext-lib-list">
                 {data && (data.error ? '読み込みに失敗: ' + data.error : data.libraries.map(l => <LibraryRow key={l.id} l={l} data={data} reload={reload} />))}
@@ -151,7 +152,7 @@ export function ExtLibrarySettings() {
                 <button className="wlext-btn wlext-btn-primary" disabled={busy === 'create'} onClick={create}>作成</button>
             </div>
             <h3 className="wlext-lib-h4">ほかの videos.db を取り込む</h3>
-            <Note>指定した videos.db をコピーして新しいライブラリにします（元のファイルは変更しません）。フォルダを選ぶと、その中の videos.db を取り込みます。出演者は名前で突き合わせて共通の出演者へまとめます。</Note>
+            <Note>指定した videos.db（フォルダなら、その中の videos.db）をコピーして新しいライブラリにします。元のファイルは変えません。出演者は名前で突き合わせて共通の出演者へまとめます。</Note>
             <div className="wlext-inline wlext-lib-form">
                 <input ref={path} className="wlext-input" aria-label="取り込む videos.db の場所" placeholder="(例) D:\WomanLive\videos.db （フォルダでも可）" />
                 <button className="wlext-btn" onClick={() => openExtDialog(FolderPicker, { isOpen: true, onSelect: (p) => { path.current.value = p; } })}>参照...</button>

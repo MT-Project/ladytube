@@ -8,6 +8,7 @@
 //  入っている品番は上書きしない。
 // =============================================================
 const path = require('path');
+const { stripMarks } = require('./filerule.mjs');
 // db は遅延 require (このファイル単体で規則の自己チェックを走らせられるようにする)
 const db = () => require('../db');
 
@@ -55,8 +56,10 @@ const FORMATS = [
 
 const SITE_FORMATS = 6;   // FORMATS の先頭から、サイト名で始まる形の数
 
-function parseModelNo(filename) {
-    const base = path.parse(String(filename || '')).name;
+// marks: ファイル名のカスタムの表 (filemarks.load。v3.22.0)。名前に入ったカスタムの文字 (AARM-004_RM_1 の _RM。前に付く [UC] AARM-004 の [UC] も) を外してから読む。
+// 表に登録された文字だけ外すので、登録のない _XX が付いた名前は今まで通り読まない
+function parseModelNo(filename, marks) {
+    const base = stripMarks(path.parse(String(filename || '')).name, marks).trim();
     // サイト名で始まる形 (FC2・HEYZO など先頭6つ) は、heyzo-1234 のように上の規則にも合ってしまうので先に見て表記をそろえる
     for (const f of FORMATS.slice(0, SITE_FORMATS)) { const no = f(base); if (no) return no; }
     const m = RE.exec(base.trim());
@@ -83,10 +86,11 @@ function fill(rows) {
     });
 
     let set = 0, kept = 0, nomatch = 0;
+    const marks = require('./filemarks').load();
     db().transaction(() => {
         byHash.forEach((group, hash) => {
             if (group.some(r => r.model_no && String(r.model_no).trim())) { kept++; return; }
-            const no = group.map(r => parseModelNo(r.filename)).find(Boolean);
+            const no = group.map(r => parseModelNo(r.filename, marks)).find(Boolean);
             if (!no) { nomatch++; return; }
             stmt.run(hash, no);
             set++;
@@ -177,5 +181,19 @@ if (require.main === module) {
     eq('123-456.mp4', null);
     eq('ABC-.mp4', null);
     eq('', null);
+    // ファイル名のカスタム (v3.22.0。表に登録された文字だけ外してから読む。番号は見ない)
+    const marks = require('./filerule.mjs').cleanMarks([{ no: 1, kind: 'genre', value: 'ジャンルA', mark: '_RM' }, { no: 2, kind: 'tag', value: 'タグA', mark: '-C' }, { no: 3, kind: 'genre', value: 'ジャンルB', mark: '[UC]' }]);
+    const eqm = (name, want) => assert.strictEqual(parseModelNo(name, marks), want, name);
+    eqm('ABC-175_RM_13.mp4', 'ABC-175');
+    eqm('abc-175_rm_13.mp4', 'abc-175');         // 文字の大文字小文字は区別しない
+    eqm('AARM-004_RM.mp4', 'AARM-004');
+    eqm('AARM-004_RM タイトル_1.mp4', 'AARM-004');   // {品番}{カスタム1} {タイトル} の形
+    eqm('ABC-123-C_RM_2.mkv', 'ABC-123');            // 文字が2つ
+    eqm('[UC] AARM-004_RM_1.mp4', 'AARM-004');       // {カスタム3} {品番}{カスタム1} の形 (前に付く文字)
+    eqm('[UC] FC2-PPV-1234567.mp4', 'FC2-1234567');  // 前に付く文字を外した跡の空白は、サイト名で始まる形にも残さない
+    eqm('DANDY-681A_RM.mp4', 'DANDY-681A');
+    eqm('FC2-PPV-1234567_RM.mp4', 'FC2-1234567');
+    eqm('AARM-004_XX.mp4', null);                    // 表にない _XX は、今まで通り読まない
+    assert.strictEqual(parseModelNo('ABC-175_RM_13.mp4'), null, '表が無ければ今まで通り');
     console.log('modelno: OK');
 }

@@ -7,6 +7,7 @@ import { api } from '../services/api';
 import { theme } from '../theme';
 import FolderPicker from '../components/FolderPicker';
 import { ExtSettingsSection, ExtMetaReplace, ExtSettingsNav } from '../components/ExtSettingsParts';
+import { ExtMaintenanceBody } from '../components/ExtSettingsSections';
 import { UnsavedMark } from '../components/ExtSettingsSections';
 // LadyTube: スキャンのあとの動画情報の自動取得 (v3.11.0)
 import { BulkMetaFetchDialog } from '../components/ExtMetaSearch';
@@ -479,6 +480,7 @@ export default function SettingsPage() {
 
             const data = await api.cleanupMetadata();
             showToast(`${data.count} 件のメタデータを削除しました`, 'success');
+            window.dispatchEvent(new Event('wlext-orphans-changed'));   // LadyTube: 「参照されていないデータの削除」の件数を読み直す
         } catch (e) {
             showToast(e.message || 'クリーンアップに失敗しました', 'error');
         }
@@ -642,12 +644,13 @@ export default function SettingsPage() {
                     </div>
                 </div>
 
+                {/* LadyTube: 項目の並びは 共通の機能 → 差し込み口で足された項目の順で、機能の種類ごとにまとめる。
+                    画面の設定 (ライブラリ・スキャン・カバー・関連動画・保存した検索・ホーム) → メタデータ (置換・出演者タグ・ファイル名)
+                    → 起動と通信 (ブラウザ・ネットワーク) → データの管理 (メンテナンス・バックアップ) → 動画情報の取得 (DMM → 足された項目) */}
                 <ExtSettingsSection name="cover" />
                 <ExtSettingsSection name="related" />
-                <ExtSettingsSection name="tagRule" />
-                {/* LadyTube: ホーム画面 (v3.8.0) と保存した検索 (v3.7.0) */}
-                <ExtSettingsSection name="home" />
                 <ExtSettingsSection name="savedSearch" />
+                <ExtSettingsSection name="home" />
 
                 {/* Tag Rename Section (LadyTube: 描かない。下の「メタデータ置換」が代わる) */}
                 {SHOW_HOST_TAG_RENAME && <div className={styles.section}>
@@ -694,23 +697,11 @@ export default function SettingsPage() {
 
                 {/* LadyTube: メタデータ置換 (本体の「タグ置換」の代わり) */}
                 <ExtMetaReplace cls={{ section: styles.section, title: styles.sectionTitle, icon: styles.sectionHeaderIcon, box: styles.box, desc: styles.tagRenameDescription, input: styles.input, button: styles.actionButton }} />
-
-                {/* Maintenance Section */}
-                <div className={styles.section}>
-                    <h2 className={styles.sectionTitle}>
-                        <Wrench size={18} className={styles.sectionHeaderIcon} />
-                        メンテナンス
-                    </h2>
-                    <div className={styles.box}>
-                        <p className={styles.maintenanceDescription}>
-                            利用していないメタデータを削除します。
-                        </p>
-                        <div className={styles.buttonGroup} style={{ marginTop: '1rem' }}>
-                            <button onClick={handleCleanup} className={styles.actionButton}>クリーンアップ実行</button>
-                        </div>
-                    </div>
-                </div>
-                <ExtSettingsSection name="maintenance" />
+                <ExtSettingsSection name="tagRule" />
+                {/* LadyTube: ファイル名のルール (v3.12.0) */}
+                <ExtSettingsSection name="fileRule" />
+                {/* LadyTube: 起動時に開くブラウザ (v3.14.0) */}
+                <ExtSettingsSection name="browser" />
 
                 {/* Network Section */}
                 <div className={styles.section}>
@@ -740,12 +731,27 @@ export default function SettingsPage() {
                     </div>
                 </div>
 
-                {/* LadyTube: 起動時に開くブラウザ (v3.14.0。ネットワークの設定の下) */}
-                <ExtSettingsSection name="browser" />
-                <ExtSettingsSection name="dmm" />
-                {/* LadyTube: ファイル名のルール (v3.12.0) */}
-                <ExtSettingsSection name="fileRule" />
+                {/* Maintenance Section */}
+                <div className={styles.section}>
+                    <h2 className={styles.sectionTitle}>
+                        <Wrench size={18} className={styles.sectionHeaderIcon} />
+                        メンテナンス
+                    </h2>
+                    <div className={styles.box}>
+                        <p className={styles.maintenanceDescription}>
+                            利用していないメタデータを削除します。
+                        </p>
+                        <div className={styles.buttonGroup} style={{ marginTop: '1rem' }}>
+                            <button onClick={handleCleanup} className={styles.actionButton}>クリーンアップ実行</button>
+                        </div>
+                        {/* LadyTube: 参照されていない拡張データの削除 (v3.21.0 までは別の項目) */}
+                        <ExtMaintenanceBody />
+                    </div>
+                </div>
+
                 <ExtSettingsSection name="backup" />
+                {/* DMM は動画情報の取得の入口。差し込み口で足された動画情報の項目が、すぐ後ろに並ぶ */}
+                <ExtSettingsSection name="dmm" />
                 {/* 個人用モジュールなどが足した項目は末尾 */}
                 <ExtSettingsSection />
             </div>

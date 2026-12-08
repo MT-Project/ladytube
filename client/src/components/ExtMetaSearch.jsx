@@ -14,7 +14,7 @@ import { formatYmd } from '../utils/formatters';
 import { cachedMeta, loadMeta } from '../utils/videoMeta';
 import { toast } from '../utils/toast';
 import { isLocalPC } from '../utils/library';
-import { ruleStem } from '../utils/fileRule';
+import { customsIn, marksOf, ruleStem } from '../utils/fileRule';
 import { briefText } from '../utils/richText';
 
 // 取り込む項目 (キーはサーバーの dmm.js mapItem の戻りに合わせる)。list は複数値、merge は今の値を消さずに足す
@@ -96,10 +96,14 @@ export function MetaPreviewDialog({ vid, item, onClose }) {
     if (cfg && meta.file_name) {
         const take = (key, cur) => { const nv = item[key]; return !off[key] && (Array.isArray(nv) ? nv.length : nv) ? nv : cur; };
         const [stem, ext] = splitExt(meta.file_name);
+        // カスタム (v3.22.0): 同じ品番のパートのジャンルとタグ (サーバーがカスタムの表があるときだけ返す) に、取り込むジャンルを足して決める。ジャンルは足すだけ (merge) なので take ではなく mergeList
+        const pg = meta.part_genres?.length ? meta.part_genres : (meta.genres || []);   // 表を保存する前に読んだ meta には part_* が無い
+        const marks = cfg.rename_marks?.length
+            ? marksOf(cfg.rename_marks, off.genres ? pg : mergeList(pg, item.genres), meta.part_tags?.length ? meta.part_tags : (meta.tags || [])) : {};
         const st = ruleStem(cfg.rename_rule, {
             model_no: meta.model_no, title: take('title', meta.display_name), release_date: take('date', meta.release_date),
             performers: take('actresses', (meta.performers || []).map(p => p.name)), maker: take('maker', meta.maker),
-            label: take('label', meta.label), series: take('series', meta.series),
+            label: take('label', meta.label), series: take('series', meta.series), marks,
         }, stem);
         if (st && st !== stem) newName = st + ext;
     }
@@ -172,9 +176,11 @@ const isSet = (f, v) => (f.list ? (v || []).length > 0 : !!v);
 const BULK_KEYS = FIELDS.filter(f => f.key !== 'summary').map(f => [f.key, f.label]).concat([['image', 'カバー画像']]);
 // ファイル名のルールが使う項目。これを埋めたときだけ名前を変える (URL だけ埋めて名前が変わらないように)
 const RULE_KEYS = ['title', 'date', 'actresses', 'maker', 'label', 'series'];
+// 設定 cfg から、名前を変えるきっかけになる項目 (取得後に変える設定がオフなら null)。ジャンルは、ルールが {カスタムN} を使い、カスタムの表があるときだけ (v3.22.0)
+const renameKeys = (cfg) => (cfg?.rename_on_fetch ? (customsIn(cfg.rename_rule).length && cfg.rename_marks?.length ? RULE_KEYS.concat('genres') : RULE_KEYS) : null);
 // 1本分。戻りは [結果, 名前の変更の結果, 候補 (multi のとき)]。結果は 'filled' (埋めた) / 'same' (埋める項目なし) / 'have' (選んだ項目に値がある。検索しない) /
 // 'none' / 'notfound' / 'multi'。検索や反映の失敗は投げる。keys は選んだ項目 (BULK_KEYS のキーの Set)。
-// rename: ルールが使う項目を埋めたらファイル名もルールで変える (v3.12.0。設定「動画情報を取得したらルールで変える」)
+// rename: renameKeys の戻り。この項目を埋めたらファイル名もルールで変える (v3.12.0。設定「動画情報を取得したらルールで変える」)
 const wantOf = (meta, keys) => [FIELDS.filter(f => keys.has(f.key) && !isSet(f, f.cur(meta))), keys.has('image') && !meta.has_cover];
 async function fetchOne(vid, meta, rename, keys) {
     if (!meta.model_no) return ['none'];
@@ -194,7 +200,7 @@ async function fillFrom(vid, meta, rename, keys, item) {
     const filled = want.filter(f => isSet(f, picked[f.key]));
     // 埋める項目が無く、カバー画像も無ければ送らない (サーバーは更新日時だけを変えてしまう)
     const r = filled.length || picked.imageLarge
-        ? await extSend('POST', '/ext/api/dmm/apply', { id: vid, item: picked, rename: !!rename && filled.some(f => RULE_KEYS.includes(f.key)) }) : {};
+        ? await extSend('POST', '/ext/api/dmm/apply', { id: vid, item: picked, rename: !!rename && filled.some(f => rename.includes(f.key)) }) : {};
     return [filled.length || r.coverSet ? 'filled' : 'same', r.renamed];
 }
 // auto: 開いたらすぐ始める (スキャンのあとの自動取得。v3.11.0。SettingsPage.jsx)
@@ -219,7 +225,7 @@ export function BulkMetaFetchDialog({ ids, onDone, onClose, auto }) {
             try {
                 const meta = await loadMeta(vid);
                 name = (meta.model_no ? meta.model_no + '  ' : '') + (meta.file_name || '');
-                const [res, rn, items] = await fetchOne(vid, meta, cfg.rename_on_fetch, keys);
+                const [res, rn, items] = await fetchOne(vid, meta, renameKeys(cfg), keys);
                 if (res === 'filled') s.filled++; else if (res === 'same') s.same++; else if (res === 'have') s.have++; else s.skipped.push({ vid, name, why: res, pn: meta.model_no, items });
                 if (rn?.status === 'done') s.renamed++;
                 if (rn?.status === 'error') s.skipped.push({ vid, name, why: 'rename', msg: rn.error });   // 詳細情報は埋めた。飛ばした数には入れない
@@ -271,7 +277,7 @@ export function BulkMetaFetchDialog({ ids, onDone, onClose, auto }) {
         for (const y of rows) {
             const own = (y.items || []).find(it => it.content_id === item.content_id) || item;
             try {
-                const [res, rn] = await fillFrom(y.vid, await loadMeta(y.vid), cfgRef.current.rename_on_fetch, keys, own);
+                const [res, rn] = await fillFrom(y.vid, await loadMeta(y.vid), renameKeys(cfgRef.current), keys, own);
                 add[res]++;
                 if (rn?.status === 'done') add.renamed++;
                 if (rn?.status === 'error') out.push({ vid: y.vid, name: y.name, why: 'rename', msg: rn.error });

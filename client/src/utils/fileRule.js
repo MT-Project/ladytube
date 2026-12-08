@@ -3,7 +3,7 @@
 import { loadMeta } from './videoMeta';
 import { openExtDialog } from './extDialog';
 
-export { ruleStem, DEFAULT_RULE, RULE_FIELDS } from '../../../server/ext/filerule.mjs';
+export { ruleStem, marksOf, customsIn, DEFAULT_RULE, RULE_FIELDS } from '../../../server/ext/filerule.mjs';
 
 // 名前を変えるダイアログ (components/ExtRename.jsx)。開くときに読む (最初に読む JS を増やさない)
 export const openRenameDialog = (id) => import('../components/ExtRename').then(m => openExtDialog(m.ExtRenameDialog, { id }));
