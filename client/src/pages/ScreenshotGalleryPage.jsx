@@ -284,7 +284,7 @@ export default function ScreenshotGalleryPage() {
     }, [perPageParam]);
 
     useEffect(() => {
-        document.title = 'スクリーンショット';
+        document.title = 'スクリーンショット - LadyTube';
     }, []);
 
     const fetchScreenshots = async () => {

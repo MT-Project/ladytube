@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@linaria/core';
 import { theme } from '../../theme';
 import { setQueueOn, useQueueOn } from '../../utils/playQueue';
+import { pressable } from '../../utils/pressable';
 
 // Linaria styles
 const styles = {
@@ -121,7 +122,8 @@ const SettingsDialog = ({
     handleSeek,
     currentTime,
     subtitlesEnabled,
-    setSubtitlesEnabled
+    setSubtitlesEnabled,
+    onShowKeys            // LadyTube: キー操作とタッチ操作の一覧を開く (v3.23.0。Player.jsx)
 }) => {
     const dialogRef = useRef(null);
     // LadyTube: 次のパートの自動再生 (ExtWatchParts.jsx の ExtAutoNext が同じキーを読む。既定はオン)
@@ -263,6 +265,15 @@ const SettingsDialog = ({
                                 <div className={styles.toggleKnob} style={{ left: queueOn ? '22px' : '2px' }}></div>
                             </div>
                         </div>
+
+                        {/* LadyTube: キー操作とタッチ操作の一覧 (v3.23.0。ExtKeyHelp.jsx。PC では ? キーでも開く) */}
+                        {onShowKeys && (
+                            <div className={styles.toggleRow} style={{ cursor: 'pointer' }} {...pressable()}
+                                onClick={(e) => { e.stopPropagation(); setShowSettings(false); onShowKeys(); }}>
+                                <span className={styles.toggleLabel}>キー操作とタッチ操作の一覧</span>
+                                <span aria-hidden="true">›</span>
+                            </div>
+                        )}
                     </div>
 
                     {/* トランスコード Section */}

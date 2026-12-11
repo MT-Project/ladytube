@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useImperativeHandle, forwardRef, useCallback, Fragment } from 'react';
+import { useEffect, useRef, useState, useImperativeHandle, forwardRef, useCallback, Fragment, lazy, Suspense } from 'react';
 import { X, Maximize, Music } from 'lucide-react';
 import { api } from '../services/api';
 import { useUI } from '../contexts/UIContext';
@@ -8,9 +8,13 @@ import PlayerOverlay from './Player/PlayerOverlay';
 import VideoRecommendation from './Player/VideoRecommendation';
 import { useDraggable } from './Player/useDraggable';
 import { useMsePlayback } from './Player/useMsePlayback';
-import { FrameStep, ExtAutoNext, ExtMediaSession } from './ExtWatchParts';
+import { FrameStep, ExtAutoNext, ExtMediaSession, ExtEndRating } from './ExtWatchParts';
+import { Icon } from './ExtIcon';
 import { css } from '@linaria/core';
 import { theme } from '../theme';
+
+// LadyTube: キー操作とタッチ操作の一覧 (v3.23.0)。開くまで読まない
+const ExtKeyHelp = lazy(() => import('./ExtKeyHelp'));
 
 const styles = {
     container: css`
@@ -27,6 +31,8 @@ const styles = {
         -webkit-tap-highlight-color: transparent;
         -webkit-user-select: none;
         user-select: none;
+        /* LadyTube: 長押し (2倍速) で iOS の画像のメニューを出さない */
+        -webkit-touch-callout: none;
 
         &.embedded {
             z-index: 5;
@@ -179,6 +185,15 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
     const indicatorTimeoutRef = useRef(null);
     const [playerToasts, setPlayerToasts] = useState([]); // Internal toasts for fullscreen
     const clickTimeoutRef = useRef(null);
+    // LadyTube: タッチの操作 (v3.23.0)。最後に押したポインタの種類 (touch なら handleVideoClick がタッチの動きにする)、
+    //   直前のタップ ({ t: 時刻, side: -1 左 / 0 中 / 1 右, shown: そのタップの前に操作が出ていたか })、長押しの2倍速
+    const pointerTypeRef = useRef('mouse');
+    const lastTapRef = useRef(null);
+    const holdRef = useRef({ timer: null, on: false });
+    const [fastHold, setFastHold] = useState(false);
+    // キー操作の一覧。開いている間は { host } (全画面ならプレイヤーの枠。body だと z-index: 9999 の枠の後ろに隠れる)
+    const [showKeys, setShowKeys] = useState(null);
+    const openKeys = () => setShowKeys({ host: document.fullscreenElement ? containerRef.current : null });
     const { showToast } = useUI();
 
     const [playbackSpeed, setPlaybackSpeed] = useState(() => parseFloat(localStorage.getItem('player_speed')) || 1.0);
@@ -458,6 +473,8 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
         const handleKeyDown = (e) => {
             // LadyTube: SELECT を足した (設定の再生速度などで文字や数字のキーを使うため)
             if (['INPUT', 'TEXTAREA', 'BUTTON', 'SELECT'].includes(document.activeElement.tagName)) return;
+            // LadyTube: ダイアログ (キー操作の一覧など) を開いている間は、後ろの動画を動かさない (v3.23.0)
+            if (document.activeElement.closest?.('.wlext-dialog')) return;
             switch (e.code) {
                 case 'Space':
                     e.preventDefault();
@@ -508,8 +525,9 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
             if (k === 'f') handleFullScreen();
             else if (k === 'm') toggleMute();
             else if (k === 'k') togglePlay();
-            else if (k === 'j') { triggerSeekIndicator('left'); handleSeek(Math.max(0, currentTime - 10)); }
-            else if (k === 'l') { if (duration > 0 && currentTime >= duration) return; triggerSeekIndicator('right'); handleSeek(Math.min(duration, currentTime + 10)); }
+            else if (k === 'j') seekBy(-10);
+            else if (k === 'l') seekBy(10);
+            else if (k === '?') openKeys();   // v3.23.0
             else if (/^[0-9]$/.test(k)) { if (duration > 0) handleSeek(duration * Number(k) / 10); }
             else if (k === '<' || k === '>') {
                 const v = Math.min(3, Math.max(0.5, Math.round((playbackSpeed + (k === '>' ? 0.25 : -0.25)) * 4) / 4));
@@ -639,6 +657,21 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
 
     const handleVideoClick = (e) => {
         e.stopPropagation();
+        // LadyTube: タッチは待たずに操作の出し入れ (v3.23.0)。左右3分の1の2回タップは10秒戻る・進む (続けてタップすると重ねる)。
+        //   2回目のタップは1回目の出し入れを戻す。2回タップの全画面はタッチではしない (2回目が中央の一時停止に当たるため)
+        if (pointerTypeRef.current === 'touch') {
+            const r = containerRef.current.getBoundingClientRect();
+            const x = (e.clientX - r.left) / r.width;
+            const side = x < 1 / 3 ? -1 : x > 2 / 3 ? 1 : 0;
+            const now = Date.now(), last = lastTapRef.current;
+            const again = side !== 0 && last && last.side === side && now - last.t < 350;
+            const shown = again ? last.shown : showControls;
+            lastTapRef.current = { t: now, side, shown };
+            if (again ? shown : !showControls) handleMouseMove();
+            else { clearTimeout(controlsTimeoutRef.current); setShowControls(false); }
+            if (again) seekBy(side * 10);
+            return;
+        }
         if (clickTimeoutRef.current) {
             clearTimeout(clickTimeoutRef.current);
             clickTimeoutRef.current = null;
@@ -805,6 +838,18 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
         }
     }, [isPlaying]);
 
+    // LadyTube: 今の位置から d 秒動かす (J・L のキーと、タッチの10秒戻る・進む。v3.23.0)
+    const seekBy = (d) => {
+        const t = currentTimeRef.current, dur = duration || 0;
+        if (d > 0 && dur > 0 && t >= dur) return;
+        triggerSeekIndicator(d < 0 ? 'left' : 'right');
+        handleSeek(d < 0 ? Math.max(0, t + d) : Math.min(dur, t + d));
+    };
+
+    // LadyTube: 長押しの2倍速を離したときに戻す速さ (v3.23.0)
+    const speedRef = useRef(playbackSpeed);
+    useEffect(() => { speedRef.current = playbackSpeed; }, [playbackSpeed]);
+
     const handleSeekRef = useRef(handleSeek);
     useEffect(() => { handleSeekRef.current = handleSeek; });
 
@@ -847,14 +892,23 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
         };
 
         const onTouchStart = (e) => {
+            clearTimeout(holdRef.current.timer);
             if (isSeekBarDragging || (progressBarRef.current && progressBarRef.current.contains(e.target))) return;
             if (e.touches.length > 1) return;
-            handleMouseMove();
+            // LadyTube: ここでは操作を出さない。出し入れはタップで決める (handleVideoClick・コンテナの onPointerDown。v3.23.0)
             touchStartXRef.current = e.touches[0].clientX;
             touchStartYRef.current = e.touches[0].clientY;
             isSwipingRef.current = false;
             swipePreviewRef.current = null;
             setSwipePreview(null);
+            // LadyTube: 動画そのものを指を動かさずに 0.5秒押すと、離すまで2倍速 (v3.23.0。プレイヤー設定の再生速度は変えない)
+            if (e.target === videoElementRef.current) holdRef.current.timer = setTimeout(() => {
+                const v = videoElementRef.current;
+                if (!v || v.paused) return;
+                holdRef.current.on = true;
+                v.playbackRate = 2;
+                setFastHold(true);
+            }, 500);
         };
 
         const onTouchMove = (e) => {
@@ -862,6 +916,9 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
             if (touchStartXRef.current === null || e.touches.length > 1) return;
             const deltaX = e.touches[0].clientX - touchStartXRef.current;
             const deltaY = e.touches[0].clientY - touchStartYRef.current;
+            // LadyTube: 2倍速の間はシークしない。動かしたら長押しにしない (v3.23.0)
+            if (holdRef.current.on) { if (e.cancelable) e.preventDefault(); return; }
+            if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) clearTimeout(holdRef.current.timer);
             if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY)) {
                 isSwipingRef.current = true;
                 if (e.cancelable) e.preventDefault();
@@ -880,6 +937,17 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
         };
 
         const onTouchEnd = (e) => {
+            clearTimeout(holdRef.current.timer);
+            if (holdRef.current.on) {
+                // LadyTube: 2倍速を戻す。離したときのタップ (click) は操作の出し入れにしない (v3.23.0)
+                holdRef.current.on = false;
+                if (videoElementRef.current) videoElementRef.current.playbackRate = speedRef.current;
+                setFastHold(false);
+                if (e.cancelable) e.preventDefault();
+                touchStartXRef.current = null; touchStartYRef.current = null; isSwipingRef.current = false;
+                swipePreviewRef.current = null; setSwipePreview(null);
+                return;
+            }
             if (isSeekBarDragging || (progressBarRef.current && progressBarRef.current.contains(e.target))) {
                 touchStartXRef.current = null; touchStartYRef.current = null; isSwipingRef.current = false;
                 swipePreviewRef.current = null; setSwipePreview(null);
@@ -1105,7 +1173,7 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
         <Fragment>
             <div
                 ref={containerRef}
-                className={`${styles.container} ${isEmbedded ? 'embedded' : 'fullscreen'} ${isPageFullscreen ? 'page-fullscreen' : ''}`}
+                className={`${styles.container} ${isEmbedded ? 'embedded' : 'fullscreen'} ${isPageFullscreen ? 'page-fullscreen' : ''}${showControls ? '' : ' wlext-noctl'}`}
                 style={{
                     '--display': isEmbedded ? 'block' : 'flex',
                     '--align-items': isEmbedded ? 'unset' : 'center',
@@ -1113,8 +1181,13 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
                     '--z-index': isEmbedded ? 'auto' : 50,
                     '--cursor': (showControls || !isPlaying) ? 'auto' : 'none'
                 }}
-                onMouseMove={handleMouseMove}
-                onPointerDown={handleMouseMove}
+                onPointerMove={(e) => { if (e.pointerType !== 'touch') handleMouseMove(); }}
+                onPointerDown={(e) => {
+                    // LadyTube: タッチで動画そのものを押したときは、操作の出し入れをタップ (handleVideoClick) で決める (v3.23.0)。
+                    //   タッチのあとにブラウザが出す mousemove で操作が出ないよう、動きは onPointerMove (タッチ以外) で見る
+                    pointerTypeRef.current = e.pointerType;
+                    if (e.pointerType !== 'touch' || e.target !== videoElementRef.current) handleMouseMove();
+                }}
                 onMouseLeave={() => {
                     if (isPlaying) setShowControls(false);
                 }}
@@ -1151,7 +1224,11 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
                     onSeeked={(e) => { handleSeeked(e); updateBufferedRanges(); }}
                     onWaiting={() => setIsReady(false)}
                     onPlaying={() => { setIsReady(true); setIsInitiallyReady(true); setIsPlaying(true); }}
-                    onPause={() => setIsPlaying(false)}
+                    onPause={() => {
+                        setIsPlaying(false);
+                        // LadyTube: タッチ端末では、操作を隠したまま止まったとき (イヤホン・ロック画面など) に操作と再生ボタンを出す (v3.23.0)
+                        if (matchMedia('(pointer: coarse)').matches) handleMouseMove();
+                    }}
                     onPlay={() => setIsPlaying(true)}
                     onEnded={() => {
                         setIsReady(true);
@@ -1179,6 +1256,7 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
                     isReady={(isReady && !isMseLoading) || showRecommendation}
                     seekIndicator={seekIndicator}
                     swipePreview={swipePreview}
+                    fastHold={fastHold}
                     playerToasts={playerToasts}
                 />
 
@@ -1216,10 +1294,21 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
                     screenshots={screenshots}
                     renderExtraControls={renderExtraControls}
                     onPip={document.pictureInPictureEnabled ? handlePip : null}
+                    setVolumeLevel={updateVolume}
                 />
+
+                {/* LadyTube: タッチ端末の再生中の操作 (v3.23.0。10秒戻る・一時停止・10秒進む)。1回タップで出し入れする。
+                    一時停止中は同じ位置に FrameStep のコマ送りと再生が出る。見た目と「タッチ端末だけ」は womanlive-ext.css の .wlext-frame-ov */}
+                <div className={'wlext-frame-ov wlext-touch-ov' + (showControls && isPlaying && isInitiallyReady && !showRecommendation ? ' on' : '')}>
+                    <button type="button" className="wlext-frame-z back" aria-label="10秒戻る" onClick={() => seekBy(-10)}><Icon name="rotate-ccw" size={30} /><span className="wlext-frame-sec">10</span></button>
+                    <button type="button" className="wlext-frame-z play" aria-label="一時停止" onClick={togglePlay}><Icon name="pause" size={30} /></button>
+                    <button type="button" className="wlext-frame-z fwd" aria-label="10秒進む" onClick={() => seekBy(10)}><Icon name="rotate-cw" size={30} /><span className="wlext-frame-sec">10</span></button>
+                </div>
 
                 {/* LadyTube: 次のパートの自動再生 (秒読み。ExtWatchParts.jsx) */}
                 {showRecommendation && onVideoSelect && <ExtAutoNext key={'autonext-' + video.id} videoId={video.id} onGo={onVideoSelect} />}
+                {/* LadyTube: 終わりの画面の評価 (v3.23.0。ExtWatchParts.jsx) */}
+                {showRecommendation && <ExtEndRating key={'endrate-' + video.id} videoId={video.id} />}
                 {showRecommendation && (
                     <VideoRecommendation
                         currentVideo={video}
@@ -1260,7 +1349,9 @@ const Player = forwardRef(({ video, onClose, isEmbedded = false, onCapture, isCa
                     autoFullScreen={autoFullScreen} setAutoFullScreen={setAutoFullScreen}
                     isNative={isNative} handleSeek={handleSeek} currentTime={currentTime}
                     subtitlesEnabled={subtitlesEnabled} setSubtitlesEnabled={setSubtitlesEnabled}
+                    onShowKeys={openKeys}
                 />
+                {showKeys && <Suspense fallback={null}><ExtKeyHelp host={showKeys.host} onClose={() => setShowKeys(null)} /></Suspense>}
 
                 {/* LadyTube: コマ送り (キー・Shift+ホイール・タッチ端末のボタン。ExtWatchParts.jsx)。
                     key は兄弟の <video key={video.id}> と重ねない (重なると再描画のたびに video が増えて落ちる) */}

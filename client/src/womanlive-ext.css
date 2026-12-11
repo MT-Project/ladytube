@@ -420,6 +420,9 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
     background: transparent; color: var(--text-primary, #222); font-size: 0.875rem;
 }
 .wlext-btn:hover { background: var(--bg-hover, #eee); }
+/* 押したときの手応え (v3.23.0。押した瞬間に少し縮める) */
+.wlext-btn { transition: transform 0.1s ease-out; }
+.wlext-btn:active:not(:disabled) { transform: scale(0.97); }
 .wlext-btn-primary {
     background: var(--accent-solid, #007acc); color: #fff; border: none; font-weight: bold;
 }
@@ -430,7 +433,7 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-dialog:focus { outline: none; }
 /* 押せる div / span (utils/pressable.js) を Tab で選んでいるときの枠。枠が切れないよう内側に、
    選択中 (アクセント色の地) でも見えるよう、文字と同じ色で描く */
-[role="button"]:focus-visible, [role="switch"]:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+[role="button"]:focus-visible, [role="switch"]:focus-visible, [role="slider"]:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 /* 入力したあとに外側・Esc で閉じようとしたときの確認 (ExtDialog.jsx) */
 .wlext-dialog-discard { align-items: center; flex-wrap: wrap; }
 .wlext-dialog-discard > span { flex: 1; font-size: 0.85rem; }
@@ -1383,6 +1386,35 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 .wlext-frame-z.play .wlext-ico { margin-left: 3px; }   /* 三角形の重心ぶんだけ右へ */
 /* コマ送りできない動画(変換再生・fps不明)では中央の再生だけ出す */
 .wlext-frame-ov.nostep .wlext-frame-z.back, .wlext-frame-ov.nostep .wlext-frame-z.fwd { display: none; }
+/* タッチ端末の再生中の操作 (v3.23.0。Player.jsx の .wlext-touch-ov: 10秒戻る・一時停止・10秒進む)。位置と見た目はコマ送りと同じ */
+.wlext-touch-ov .wlext-frame-z { border: none; padding: 0; font: inherit; }
+.wlext-touch-ov .wlext-frame-z.play .wlext-ico { margin-left: 0; }
+.wlext-frame-sec { position: absolute; font-size: 0.6rem; font-weight: bold; line-height: 1; }
+/* 操作を隠している間 (タッチの1回タップで出し入れ。Player.jsx が枠に .wlext-noctl を付ける) は、一時停止中のコマ送りも隠し、
+   見えない操作バーを押させない (操作バーの pointer-events は PlayerControls.jsx の style が持つので !important) */
+@media (pointer: coarse) {
+    .wlext-noctl .wlext-frame-ov { display: none; }
+    .wlext-noctl .wlext-player-ctl { pointer-events: none !important; }
+}
+/* 終わりの画面の評価 (v3.23.0。ExtWatchParts.jsx の ExtEndRating)。次のパートの自動再生の箱と同じ黒い帯を左上に。
+   スマホ幅でページの中のプレイヤー (高さ約 210px) では、次の動画のカードがプレイヤーをほぼ埋めて重なるので出さない
+   (そこでは動画の下のタイトルの行の★を使う。全画面では出す) */
+.wlext-endrate {
+    position: absolute; left: 0.6rem; top: 0.6rem; z-index: 21;
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.35rem 0.8rem; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.8); color: #fff; font-size: 0.85rem;
+}
+.wlext-endrate .wlext-rating { margin: 0; }
+.wlext-endrate .wlext-star:not(.on) { color: rgba(255, 255, 255, 0.45); }
+.wlext-endrate .wlext-rating .wlext-rating-clear { color: #ccc; }
+@media (max-width: 639px) { .embedded:not(.page-fullscreen) > .wlext-endrate { display: none; } }
+/* キー操作とタッチ操作の一覧 (v3.23.0。ExtKeyHelp.jsx) */
+.wlext-keyhelp { border-collapse: collapse; font-size: 0.85rem; }
+.wlext-keyhelp td { padding: 0.25rem 0.8rem 0.25rem 0; vertical-align: top; }
+.wlext-keyhelp-key { white-space: nowrap; font-weight: bold; }
+.wlext-keyhelp-head { text-align: left; padding: 0.9rem 0 0.3rem; color: var(--text-secondary, #888); }
+.wlext-keyhelp tr:first-child .wlext-keyhelp-head { padding-top: 0; }
 
 /* =============================================================
    ヘッダーのボタンとナビゲーションメニュー (ExtNavParts.jsx)

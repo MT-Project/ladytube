@@ -110,6 +110,7 @@ const PlayerOverlay = ({
     isReady,
     seekIndicator,
     swipePreview,
+    fastHold,             // LadyTube: 長押しの2倍速の間 (v3.23.0。Player.jsx)
     playerToasts
 }) => {
     return (
@@ -159,6 +160,9 @@ const PlayerOverlay = ({
                 </div>
             )}
 
+            {/* LadyTube: 長押しの2倍速の間の表示 (v3.23.0。置き場と見た目はスワイプの秒数と同じ) */}
+            {fastHold && <div className={styles.swipePreviewBadge}>2倍速</div>}
+
             {/* Seek Indicators (Triggered on seek end or shortcut) */}
             {!swipePreview && seekIndicator === 'left' && (
                 <div className={styles.seekIndicatorLeft}>
@@ -172,7 +176,8 @@ const PlayerOverlay = ({
             )}
 
             {/* Player Toasts (for fullscreen) */}
-            <div className={styles.toastsContainer}>
+            {/* LadyTube: 通知を読み上げる (v3.23.0) */}
+            <div className={styles.toastsContainer} aria-live="polite">
                 {playerToasts && playerToasts.map(toast => (
                     <div key={toast.id} className={styles.toast}>
                         <CheckCircle size={20} color="#4ade80" />

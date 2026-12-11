@@ -6,13 +6,13 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { closeExtDialog, extDialogSnapshot, subscribeExtDialog } from '../utils/extDialog';
+import { trapTab } from '../utils/dialogTrap';
 import { Icon } from './ExtIcon';
 
-const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
-
 // onSave を渡すと「キャンセル」の右に saveLabel (既定「保存」) のボタンを置き、終わるまで押せなくする。danger は赤いボタン。
-// cancelLabel は「キャンセル」の文字を替える (一括取得の「中止」「閉じる」)
-export function ExtDialog({ title, onClose, onSave, saveLabel, cancelLabel, danger, children }) {
+// cancelLabel は「キャンセル」の文字を替える (一括取得の「中止」「閉じる」)。
+// host は置き場 (既定は body)。全画面のプレイヤーから開くときは、プレイヤーの枠を渡す (body だと z-index: 9999 の枠の後ろに隠れる)
+export function ExtDialog({ title, onClose, onSave, saveLabel, cancelLabel, danger, host, children }) {
     const [busy, setBusy] = useState(false);
     const [asking, setAsking] = useState(false);   // 入力があるまま閉じようとしたときの「破棄しますか」
     const titleId = useId();
@@ -56,16 +56,7 @@ export function ExtDialog({ title, onClose, onSave, saveLabel, cancelLabel, dang
     // 「破棄しますか」を出したら「編集に戻る」へ
     useEffect(() => { if (asking) backRef.current?.focus(); }, [asking]);
     // Tab は中だけを回す
-    const onKeyDown = (e) => {
-        if (e.key !== 'Tab') return;
-        const box = boxRef.current, a = document.activeElement;
-        const items = [...box.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
-        if (!items.length) { e.preventDefault(); box.focus(); return; }
-        const first = items[0], last = items[items.length - 1];
-        if (!box.contains(a)) { e.preventDefault(); first.focus(); }
-        else if (e.shiftKey && (a === first || a === box)) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
-    };
+    const onKeyDown = (e) => trapTab(e, boxRef.current);
     return createPortal(
         <div className="wlext-overlay" onClick={(e) => { if (e.target === e.currentTarget) tryClose(); }} onKeyDown={onKeyDown}>
             <div className="wlext-dialog" ref={boxRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
@@ -87,7 +78,7 @@ export function ExtDialog({ title, onClose, onSave, saveLabel, cancelLabel, dang
                 )}
             </div>
         </div>,
-        document.body
+        host || document.body
     );
 }
 

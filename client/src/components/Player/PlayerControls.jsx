@@ -93,6 +93,14 @@ const styles = {
         &:hover {
             background: rgba(120, 120, 120, 0.6);
         }
+        /* LadyTube: 押したときの手応え (タッチではホバーが出ないので)。タッチ端末では見た目を変えずに押せる範囲を 44px に (v3.23.0) */
+        &:active {
+            background: rgba(120, 120, 120, 0.6);
+        }
+        position: relative;
+        @media (pointer: coarse) {
+            &::after { content: ''; position: absolute; inset: -7px; }
+        }
     `,
     volumeContainer: css`
         display: flex;
@@ -234,7 +242,8 @@ const PlayerControls = ({
     hasVideo = true,
     screenshots = [],
     renderExtraControls,  // LadyTube: スクリーンショットの右に足すボタン (連続再生・標準モードの切替。ExtWatchParts.jsx・ExtStandard.jsx)
-    onPip                 // LadyTube: ピクチャーインピクチャー (v3.9.0。対応しないブラウザでは Player が渡さない)
+    onPip,                // LadyTube: ピクチャーインピクチャー (v3.9.0。対応しないブラウザでは Player が渡さない)
+    setVolumeLevel        // LadyTube: 音量のスライダーの矢印キー (v3.23.0。Player の updateVolume)
 }) => {
     const [isImageLoaded, setIsImageLoaded] = useState(false);
     const [hasImageError, setHasImageError] = useState(false);
@@ -246,7 +255,7 @@ const PlayerControls = ({
 
     return (
         <div
-            className={styles.controlsContainer}
+            className={styles.controlsContainer + ' wlext-player-ctl'}
             style={{
                 opacity: showControls ? (isInitiallyReady ? 1 : 0.6) : 0,
                 pointerEvents: isInitiallyReady ? 'auto' : 'none'
@@ -264,6 +273,10 @@ const PlayerControls = ({
                 onMouseDown={onSeekStart}
                 onTouchStart={onSeekStart}
                 ref={progressBarRef}
+                // LadyTube: スライダーとして読ませ、Tab で届くように (v3.23.0)。矢印キーは Player のキー操作 (5秒) がそのまま効く
+                role="slider" aria-label="再生位置" tabIndex={0}
+                aria-valuemin={0} aria-valuemax={Math.round(duration || 0)} aria-valuenow={Math.round(currentTime || 0)}
+                aria-valuetext={formatTime(currentTime) + ' / ' + formatTime(duration)}
             >
                 {/* Preview Image */}
                 {hasVideo && previewTime !== null && (
@@ -349,12 +362,12 @@ const PlayerControls = ({
 
                 {/* Left Controls */}
                 <div className={styles.leftControls}>
-                    <button onClick={togglePlay} className={styles.controlButton}>
+                    <button onClick={togglePlay} className={styles.controlButton} title={(isPlaying ? '一時停止' : '再生') + ' (K)'}>
                         {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     </button>
 
                     <div className={styles.volumeContainer}>
-                        <button onClick={toggleMute} className={styles.controlButton}>
+                        <button onClick={toggleMute} className={styles.controlButton} title={(isMuted ? 'ミュート解除' : 'ミュート') + ' (M)'}>
                             {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
                         </button>
 
@@ -363,6 +376,15 @@ const PlayerControls = ({
                             className={styles.volumeBarContainer}
                             onMouseDown={handleVolumeDragStart}
                             onTouchStart={handleVolumeDragStart}
+                            // LadyTube: スライダーとして読ませ、矢印キーで音量を変える (v3.23.0)。Player のキー操作 (← → のシーク) へは渡さない
+                            role="slider" aria-label="音量" tabIndex={0}
+                            aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((isMuted ? 0 : volume) * 100)}
+                            onKeyDown={(e) => {
+                                const d = { ArrowRight: 0.1, ArrowUp: 0.1, ArrowLeft: -0.1, ArrowDown: -0.1 }[e.key];
+                                if (!d || !setVolumeLevel) return;
+                                e.preventDefault(); e.stopPropagation();
+                                setVolumeLevel(Math.min(1, Math.max(0, volume + d)));
+                            }}
                         >
                             {/* Visual Track */}
                             <div className={styles.volumeTrack}>
@@ -411,7 +433,7 @@ const PlayerControls = ({
                             <PictureInPicture2 size={20} />
                         </button>
                     )}
-                    <button onClick={handleFullScreen} className={styles.controlButton} title="フルスクリーン">
+                    <button onClick={handleFullScreen} className={styles.controlButton} title="フルスクリーン (F)">
                         <Maximize size={20} />
                     </button>
                     {/* LadyTube: プレイヤー設定は一番右 (v3.17.0。本体は全画面の左) */}

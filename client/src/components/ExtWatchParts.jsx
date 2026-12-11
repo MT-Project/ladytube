@@ -28,6 +28,8 @@ import { toast } from '../utils/toast';
 import { lightbox } from '../utils/imageDialogs';
 import { pressable } from '../utils/pressable';
 import { videoName } from '../utils/formatters';
+import { ExtStarsEdit } from './ExtCardParts';
+import { cachedMeta, saveRating } from '../utils/videoMeta';
 import { useUI } from '../contexts/UIContext';
 
 const SS_KEY = 'wlext_ss_size';
@@ -232,6 +234,20 @@ export function FrameStep({ videoId, videoRef, containerRef }) {
             </div>
             {ind && createPortal(<div className={'wlext-frame-ind' + (ind.on ? ' on' : '')}>{ind.text}</div>, ind.host)}
         </>
+    );
+}
+
+// 終わりの画面の評価 (v3.23.0): 動画の終わりで本体が「次の動画」の候補を出すとき、Player が一緒に置く。押すとすぐ保存する
+//  (自動再生の秒読みは止めない。保存すると wlext-meta-updated で動画ページのタイトルの下の★も変わる)。
+//  動画ページが読んだ情報 (cachedMeta) が無いときは出さない (saveRating が保存できないため)
+export function ExtEndRating({ videoId }) {
+    const meta = cachedMeta(videoId);
+    if (!meta) return null;
+    return (
+        <div className="wlext-endrate" onClick={(e) => e.stopPropagation()}>
+            <span>評価</span>
+            <ExtStarsEdit value={meta.rating} onChange={(n) => saveRating(videoId, n)} />
+        </div>
     );
 }
 

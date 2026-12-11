@@ -1,8 +1,28 @@
-import React from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X, CheckCircle, AlertCircle, Info } from 'lucide-react';
 import { css } from '@linaria/core';
 import { theme } from '../theme';
 import { pressable } from '../utils/pressable';
+import { trapTab } from '../utils/dialogTrap';
+
+// LadyTube: 確認と表示設定のダイアログを、ExtDialog.jsx と同じく扱う (v3.23.0)。開いたら枠へフォーカスを移し、Tab を中に閉じ、
+//   Esc で閉じ (onEsc)、閉じたら開いた要素へフォーカスを戻す。Esc は window のキャプチャ段階で取って止める
+//   (ExtDialog の上に確認が重なったとき、下の ExtDialog や動画のキー操作まで Esc が届かないように)
+function useDialogFocus(open, boxRef, onEsc) {
+    const escRef = useRef(onEsc);
+    useEffect(() => { escRef.current = onEsc; });
+    useEffect(() => {
+        if (!open) return;
+        const opener = document.activeElement;
+        boxRef.current?.focus({ preventScroll: true });
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); escRef.current(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            if (opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+        };
+    }, [open, boxRef]);
+}
 
 // Linaria styles
 // Linaria styles
@@ -197,11 +217,17 @@ export default function UIOverlay({
     showDisplayName,
     toggleDisplayName
 }) {
+    const dialogRef = useRef(null), settingsRef = useRef(null);
+    const dialogTitleId = useId(), dialogMessageId = useId(), settingsTitleId = useId();
+    const dismissDialog = dialog.type === 'confirm' ? onDialogCancel : onDialogConfirm;   // 外側を押したときと同じ
+    useDialogFocus(dialog.isOpen, dialogRef, dismissDialog);
+    useDialogFocus(isDisplaySettingsOpen, settingsRef, () => setIsDisplaySettingsOpen(false));
     return (
         <div className={styles.overlayContainer}>
 
             {/* Toasts Container (Top Right) */}
-            <div className={styles.toastsContainer}>
+            {/* LadyTube: 通知を読み上げる (v3.23.0) */}
+            <div className={styles.toastsContainer} aria-live="polite">
                 {toasts.map(toast => (
                     <div key={toast.id} className={styles.toast}>
                         {toast.type === 'success' && <CheckCircle size={20} color={theme.colors.status.success} />}
@@ -221,11 +247,12 @@ export default function UIOverlay({
             {dialog.isOpen && (
                 <div
                     className={styles.dialogOverlay}
-                    onClick={dialog.type === 'confirm' ? onDialogCancel : onDialogConfirm}
+                    onClick={dismissDialog}
                 >
-                    <div className={styles.dialogBox} onClick={e => e.stopPropagation()}>
-                        <h3 className={styles.dialogTitle}>{dialog.title}</h3>
-                        <p className={styles.dialogMessage}>{dialog.message}</p>
+                    <div className={styles.dialogBox} onClick={e => e.stopPropagation()} ref={dialogRef} tabIndex={-1} onKeyDown={(e) => trapTab(e, dialogRef.current)}
+                        role="alertdialog" aria-modal="true" aria-labelledby={dialogTitleId} aria-describedby={dialogMessageId} style={{ outline: 'none' }}>
+                        <h3 className={styles.dialogTitle} id={dialogTitleId}>{dialog.title}</h3>
+                        <p className={styles.dialogMessage} id={dialogMessageId}>{dialog.message}</p>
                         <div className={styles.dialogActions}>
                             {dialog.type === 'confirm' && !dialog.hideCancel && (
                                 <button onClick={onDialogCancel} className={styles.cancelButton}>
@@ -246,15 +273,17 @@ export default function UIOverlay({
                     className={styles.dialogOverlay}
                     onClick={() => setIsDisplaySettingsOpen(false)}
                 >
-                    <div className={styles.displaySettingsDialog} onClick={e => e.stopPropagation()}>
+                    <div className={styles.displaySettingsDialog} onClick={e => e.stopPropagation()} ref={settingsRef} tabIndex={-1} onKeyDown={(e) => trapTab(e, settingsRef.current)}
+                        role="dialog" aria-modal="true" aria-labelledby={settingsTitleId} style={{ outline: 'none' }}>
                         <button
                             onClick={() => setIsDisplaySettingsOpen(false)}
                             className={styles.closeButton}
                             title="閉じる"
+                            aria-label="閉じる"
                         >
                             <X size={24} />
                         </button>
-                        <div className={styles.dialogTitle} style={{ margin: '0 0.4rem 1rem', fontSize: '1rem' }}>表示設定</div>
+                        <div className={styles.dialogTitle} id={settingsTitleId} style={{ margin: '0 0.4rem 1rem', fontSize: '1rem' }}>表示設定</div>
                         <div className={styles.dialogBody}>
                             <div className={styles.settingsRow}>
                                 <span className={styles.settingsLabel}>拡張子を表示する</span>
