@@ -82,6 +82,9 @@ export function groupMemberIds(video) {
 
 // LadyTube: 検索の項目トークン field:"value" (前に '@' を付けて検索語にする)。値の " と \ は \ を前に付ける
 // (server/ext/routes/search.js の splitQuery と ExtFacets.jsx の parseQuery が戻す)
+// 動画ページの URL。t は開始位置の秒 (0 なら先頭から。付けなければ前回の続き。v3.25.0 のクイックビューの「最初から」と、スクリーンショットの位置)
+export const watchPath = (id, t) => '/watch/' + id + (t === undefined || t === null ? '' : '?t=' + t);
+
 export const searchToken = (field, value) => field + ':"' + String(value).replace(/[\\"]/g, '\\$&') + '"';
 
 // LadyTube: 公開日 (拡張メタデータの release_date。'YYYY-MM-DD' を端末の日付として読む) を「2024/03/15」に

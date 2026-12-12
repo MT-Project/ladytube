@@ -284,11 +284,22 @@ function chipText(t) {
     const v = t.value === 'none' ? '未設定' : t.value === 'any' ? '設定あり' : (t.field === 'play' && PLAY_LABEL[t.value]) || t.value;
     return label + ': ' + v;
 }
+// よく使う絞り込み (v3.25.0): チップの行の後ろに、まだ使っていない条件を薄く並べ、押すと今の検索に足す。
+// 同じ項目を使っているときは出さない (視聴を2つ、評価やタグを重ねると、足した結果が 0 件になりやすいため)。外すには上のチップの ×
+const SUGGESTS = [
+    { field: 'play', value: 'unwatched', label: '未再生' },
+    { field: 'play', value: 'partial', label: '視聴途中' },
+    { field: 'play', value: 'next', label: '次のパート' },
+    { field: 'rating', value: '>=4', label: '評価 4以上' },
+    { field: 'tag', value: 'none', label: 'タグなし' },
+];
 export function ExtFilterChips({ q, onApply }) {
     const { tokens, keyword } = parseQuery(q);
-    if (!tokens.length) return null;
+    const used = new Set(tokens.map(t => t.field));
+    const suggests = SUGGESTS.filter(s => !used.has(s.field));
+    if (!tokens.length && !suggests.length) return null;
     return (
-        <div className="wlext-filterchips" role="group" aria-label="絞り込み中の条件">
+        <div className="wlext-filterchips" role="group" aria-label="絞り込み">
             {tokens.map((t, i) => (
                 <span key={i + '|' + t.field + '|' + t.value} className="wlext-chip">
                     <span>{chipText(t)}</span>
@@ -297,6 +308,12 @@ export function ExtFilterChips({ q, onApply }) {
                         <Icon name="x" size={12} />
                     </button>
                 </span>
+            ))}
+            {suggests.map(s => (
+                <button key={s.field + '|' + s.value} type="button" className="wlext-chip sugg" aria-label={s.label + 'で絞り込む'}
+                    onClick={() => onApply(buildQuery([...tokens, { field: s.field, value: s.value }], keyword))}>
+                    <Icon name="plus" size={12} />{s.label}
+                </button>
             ))}
         </div>
     );

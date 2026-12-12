@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { closeExtDialog, extDialogSnapshot, subscribeExtDialog } from '../utils/extDialog';
-import { trapTab } from '../utils/dialogTrap';
+import { trapTab, useDialogLock } from '../utils/dialogTrap';
 import { Icon } from './ExtIcon';
 
 // onSave を渡すと「キャンセル」の右に saveLabel (既定「保存」) のボタンを置き、終わるまで押せなくする。danger は赤いボタン。
@@ -17,8 +17,6 @@ export function ExtDialog({ title, onClose, onSave, saveLabel, cancelLabel, dang
     const [asking, setAsking] = useState(false);   // 入力があるまま閉じようとしたときの「破棄しますか」
     const titleId = useId();
     const boxRef = useRef(null), backRef = useRef(null);
-    // 開いたときにフォーカスのあった要素 (閉じたら戻す)。子の最初の入力欄が自分でフォーカスを取る前の、最初の描画で控える
-    const [opener] = useState(() => document.activeElement);
     // 入力したか。タイトルごとに持つ (同じ ExtDialog が読み込み中 → 入力 → 進行のように見出しを替えて続くとき、前の段階の入力を持ち越さない)
     const touched = useRef({ title, v: false });
     const touch = () => { touched.current = { title, v: true }; };
@@ -37,22 +35,8 @@ export function ExtDialog({ title, onClose, onSave, saveLabel, cancelLabel, dang
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
     }, [tryClose, asking]);
-    // 開いている間: 背面のスクロールを止め (html が縦スクロールなので html を止め、消えたスクロールバーの幅は body の余白で埋めて
-    // 背面をずらさない)、中へフォーカスを移す (最初の入力欄が自分で取っていればそのまま)。閉じたら開いた要素へ戻す
-    useEffect(() => {
-        const root = document.documentElement, body = document.body;
-        const was = { o: root.style.overflow, p: body.style.paddingRight };
-        const gap = window.innerWidth - root.clientWidth;
-        root.style.overflow = 'hidden';
-        if (gap > 0) body.style.paddingRight = gap + 'px';
-        const box = boxRef.current;
-        if (box && !box.contains(document.activeElement)) box.focus({ preventScroll: true });
-        return () => {
-            root.style.overflow = was.o;
-            body.style.paddingRight = was.p;
-            if (opener && opener !== body && opener.isConnected) opener.focus({ preventScroll: true });
-        };
-    }, [opener]);
+    // 開いている間の背面のスクロール止めと、フォーカスの出し入れ (utils/dialogTrap.js)
+    useDialogLock(boxRef);
     // 「破棄しますか」を出したら「編集に戻る」へ
     useEffect(() => { if (asking) backRef.current?.focus(); }, [asking]);
     // Tab は中だけを回す

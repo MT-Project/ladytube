@@ -15,6 +15,7 @@ import ExtSlot from '../components/ExtSlot';
 import { savedSearchHref, useSavedSearches } from '../utils/savedSearches';
 import { pressable } from '../utils/pressable';
 import { homeRowName, homeRowQuery, loadHomeLayout, normalizeHomeLayout } from '../utils/homeLayout';
+import { watchPath } from '../utils/formatters';
 
 // LadyTube: QR コードの部品は、ダイアログを開いたときに読む (最初に読む JS を軽くする)
 const QRCodeSVG = lazy(() => import('qrcode.react').then(m => ({ default: m.QRCodeSVG })));
@@ -316,9 +317,10 @@ export default function HomePage() {
         });
     }, [layout]);
 
-    const handleVideoClick = (video) => {
+    // opts: クイックビューから開くとき { t, replace } (VideoList.jsx。v3.25.0)
+    const handleVideoClick = (video, opts) => {
         const videoId = typeof video === 'object' && video !== null ? video.id : video;
-        navigate(`/watch/${videoId}`);
+        navigate(watchPath(videoId, opts && opts.t), { replace: !!(opts && opts.replace) });
     };
 
     const handleVideoUpdate = (updatedVideo) => {
@@ -399,9 +401,8 @@ export default function HomePage() {
                                     onVideoUpdate={handleVideoUpdate}
                                 />
                             ) : (
-                                <div className={styles.loading}>
-                                    <LoadingDots />
-                                </div>
+                                // LadyTube (v3.25.0): 読み込み中は点ではなく、行の本数ぶんの灰色のカード (読み終わっても下の行が動きにくい)
+                                <VideoList videos={[]} loading={row.count || 8} viewMode="home" />
                             )}
                         </section>
                     );

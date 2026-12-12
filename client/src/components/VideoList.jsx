@@ -13,6 +13,8 @@ import LoadingDots from './LoadingDots';
 import { ExtGroupMembers } from './ExtVideoRow';
 import { openExtDialog } from '../utils/extDialog';
 import ExtVideoMenu from './ExtVideoMenu';
+import { Icon } from './ExtIcon';
+import { openQuickView } from '../utils/quickView';
 
 // Linaria styles
 const styles = {
@@ -56,6 +58,12 @@ const styles = {
         width: 100%;
         text-decoration: none;
         color: inherit;
+        /* LadyTube (v3.25.0): タッチ端末では、長押し (クイックビュー) でブラウザのリンクと画像のメニュー・文字の選択が出ないようにする */
+        @media (pointer: coarse) {
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
     `,
     menuBtnActive: css`
         background-color: ${theme.colors.bg.hover};
@@ -555,6 +563,27 @@ function VideoCard({
     // LadyTube: ホームの横スクロールの棚 (overflow-x: auto) は中の要素を切るので、メニューは画面に固定して「⋮」の下へ出す (v3.24.0)
     const [homeMenuPos, setHomeMenuPos] = useState(null);
     const isHoveredRef = useRef(false);
+    // LadyTube (v3.25.0): タッチ端末の長押し (約 450ms。指が 10px 動いたら取り消し) でクイックビューを開く (ExtQuickView.jsx)。
+    //  swallow は、長押しのあとに続く click で動画ページへ移らないための印 (次の pointerdown で消す)。firedAt はそのあと数秒、ホバーのプレビューを始めないため
+    const lp = useRef({ timer: 0, x: 0, y: 0, firedAt: 0, swallow: false, touch: false });
+    const cancelLongPress = () => { clearTimeout(lp.current.timer); lp.current.timer = 0; };
+    const quickView = () => openQuickView(video, (opts) => onClick(video, opts));
+    useEffect(() => { const l = lp.current; return () => clearTimeout(l.timer); }, []);
+    const onPointerDown = (e) => {
+        lp.current.touch = e.pointerType === 'touch';
+        lp.current.swallow = false;
+        cancelLongPress();
+        if (!lp.current.touch || selectionMode || e.target.closest('.wlext-bm-btn, .wlext-group-badge, [data-nolp]')) return;
+        lp.current.x = e.clientX; lp.current.y = e.clientY;
+        lp.current.timer = setTimeout(() => {
+            lp.current.timer = 0; lp.current.firedAt = Date.now(); lp.current.swallow = true;
+            if (navigator.vibrate) navigator.vibrate(12);
+            quickView();
+        }, 450);
+    };
+    const onPointerMove = (e) => {
+        if (lp.current.timer && Math.hypot(e.clientX - lp.current.x, e.clientY - lp.current.y) > 10) cancelLongPress();
+    };
 
     const isNative = video && video.use_transcode === 0;
 
@@ -577,7 +606,7 @@ function VideoCard({
     const { mseUrl, isLoading: isMseLoading, seek: mseSeek } = mse;
 
     const handleMouseEnter = () => {
-        if (showTagMenu) return;
+        if (showTagMenu || Date.now() - lp.current.firedAt < 3000) return;
         hoverTimeoutRef.current = setTimeout(() => {
             setIsHovered(true);
             isHoveredRef.current = true;
@@ -787,6 +816,11 @@ function VideoCard({
                 onClick={e => e.stopPropagation()}
                 onMouseDown={e => e.stopPropagation()}
             >
+                {/* LadyTube (v3.25.0): クイックビュー (タッチ端末は長押しでも開く) */}
+                <div className={styles.tagMenuItem} style={{ borderBottom: '1px solid var(--border-primary)' }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setActiveMenuId(null); quickView(); }}>
+                    <span>クイックビュー</span><Icon name="image" size={14} />
+                </div>
                 {allTags.map((tagName, i) => {
                     const active = tags.includes(tagName);
                     return (
@@ -815,7 +849,10 @@ function VideoCard({
                 // LadyTube: 選択モード中は、カードの中のどこを押しても (リンク・ボタンも) 選択の切り替えにする
                 e.preventDefault(); e.stopPropagation(); onToggleSelect(video.id);
             } : undefined}
+            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={cancelLongPress} onPointerCancel={cancelLongPress} onPointerLeave={cancelLongPress}
+            onContextMenu={(e) => { if (lp.current.touch) e.preventDefault(); }}
             onClick={(e) => {
+                if (lp.current.swallow) { lp.current.swallow = false; e.preventDefault(); e.stopPropagation(); return; }
                 if (isInteractingWithSeekBar.current) { e.preventDefault(); e.stopPropagation(); return; }
                 if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); onClick(video); }
             }}
@@ -956,12 +993,13 @@ function VideoCard({
                         {extMeta && viewMode === 'list' && <ExtPerformers video={video} />}
                     </div>
                     <div
+                        data-nolp
                         className={styles.menuBtnWrapper}
                         onClick={e => e.preventDefault()}
                         onClickCapture={extMeta && viewMode === 'list' ? (e) => {
                             // LadyTube: 検索画面のリスト表示では「⋮」を動画単体の操作メニューにする (ExtVideoMenu.jsx)
                             e.preventDefault(); e.stopPropagation();
-                            openExtDialog(ExtVideoMenu, { ids: groupMemberIds(video), anchor: e.currentTarget.firstElementChild || e.currentTarget });
+                            openExtDialog(ExtVideoMenu, { ids: groupMemberIds(video), anchor: e.currentTarget.firstElementChild || e.currentTarget, onQuickView: quickView });
                         } : undefined}
                     >
                         <div
@@ -1000,8 +1038,23 @@ function VideoCard({
     );
 }
 
+// 読み込み中のカード (v3.25.0): 本物のカードと同じ枠 (格子・比率・余白) に灰色の形だけを置く。中身は読み込みのあと入れ替わる (見た目は womanlive-ext.css の .wlext-skel)
+function SkeletonCard() {
+    return (
+        <div className={styles.cardGrid} aria-hidden="true">
+            <div className={styles.thumbnailWrapper + ' wlext-skel'} />
+            <div className={styles.infoContainer}>
+                <div className="wlext-skel wlext-skel-line" />
+                <div className="wlext-skel wlext-skel-line short" />
+                <div className="wlext-skel wlext-skel-line tiny" />
+            </div>
+        </div>
+    );
+}
+
 // thumbSize: サムネイルの大きさ (px。LadyTube。検索画面と公開カレンダーが渡す。無ければ表示形式ごとの前と同じ大きさ)
-export default function VideoList({ videos, onPlay, viewMode = 'grid-lg', highlightedId, onVideoUpdate, extMeta = false, selectionMode = false, selectedIds, onToggleSelect, coverThumbs = false, thumbSize }) {
+// loading: 動画がまだ読めていないとき (videos が空のまま)、この数の灰色のカードを出す (v3.25.0。0 件と読み込み前を分ける)
+export default function VideoList({ videos, onPlay, viewMode = 'grid-lg', highlightedId, onVideoUpdate, extMeta = false, selectionMode = false, selectedIds, onToggleSelect, coverThumbs = false, thumbSize, loading = 0 }) {
     const { showThumbnailButton } = useUI();
     const [lastPreviewedId, setLastPreviewedId] = useState(null);
     const [allTags, setAllTags] = useState([]);
@@ -1029,10 +1082,16 @@ export default function VideoList({ videos, onPlay, viewMode = 'grid-lg', highli
     }, []);
 
     const containerClass = viewMode === 'list' ? styles.listView : styles.grid;
+    const classes = `${containerClass} ${viewMode === 'grid-sm' ? 'small' : ''} ${viewMode === 'grid-poster' ? 'poster' : ''} ${viewMode === 'home' ? 'home' : ''} ${viewMode === 'list' ? 'list' : ''}`;
+    const sizeVar = thumbSize ? { '--wlext-thumb': thumbSize + 'px' } : undefined;
+    if (videos.length === 0 && loading > 0) return (
+        <div className={classes} style={sizeVar} role="status" aria-label="読み込み中">
+            {Array.from({ length: loading }, (_, i) => <SkeletonCard key={i} />)}
+        </div>
+    );
     if (videos.length === 0) return (<div className={containerClass}></div>);
     return (
-        <div className={`${containerClass} ${viewMode === 'grid-sm' ? 'small' : ''} ${viewMode === 'grid-poster' ? 'poster' : ''} ${viewMode === 'home' ? 'home' : ''} ${viewMode === 'list' ? 'list' : ''}`}
-            style={thumbSize ? { '--wlext-thumb': thumbSize + 'px' } : undefined}>
+        <div className={classes} style={sizeVar}>
             {activeMenuId && (
                 <div
                     className={styles.modalBackdrop}

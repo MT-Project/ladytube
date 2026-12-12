@@ -535,8 +535,20 @@ body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); 
 .wlext-chip .x:hover { opacity: 1; }
 /* 検索画面の「絞り込み中の条件」のチップ (v3.21.0。ExtFacets.jsx の ExtFilterChips。見た目は上の .wlext-chip を使う) */
 .wlext-filterchips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-/* スマホ幅: SearchPage の statusBar の左の余白 92px (左上の「絞り込み」ボタンを避ける) は、ボタンの下にあるこの行には要らない */
-@media (max-width: 640px) { .wlext-filterchips { margin-left: -92px; } }
+/* スマホ幅: SearchPage の statusBar の左の余白 92px (左上の「絞り込み」ボタンを避ける) は、ボタンの下にあるこの行には要らない。
+   v3.25.0: 後ろによく使う絞り込み (.sugg) を並べるので、1行の横スクロールにする (折り返すと検索の上が高くなる) */
+@media (max-width: 640px) {
+    .wlext-filterchips { margin-left: -92px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .wlext-filterchips::-webkit-scrollbar { display: none; }
+    .wlext-filterchips .wlext-chip { flex: none; white-space: nowrap; }
+}
+.wlext-chip.sugg {
+    background: transparent; border-style: dashed; border-color: var(--border-primary, #ccc);
+    color: var(--text-secondary, #888); font: inherit; font-size: 0.78rem; cursor: pointer;
+}
+.wlext-chip.sugg:hover { border-color: var(--accent, #007acc); color: var(--text-primary, #222); }
+.wlext-chip.sugg:focus-visible { outline: 2px solid var(--accent, #007acc); outline-offset: 1px; }
+@media (pointer: coarse) { .wlext-filterchips .wlext-chip { min-height: 2.5rem; } }
 .wlext-filterchips .wlext-chip .x {
     display: inline-flex; align-items: center; justify-content: center;
     background: none; border: none; padding: 0; color: inherit; font: inherit; line-height: 1;
@@ -1768,3 +1780,88 @@ body.wlext-std .wlext-cover-card img { height: auto; }
     .wlext-qh-btn { position: relative; }
     .wlext-qh-btn::after { content: ''; position: absolute; inset: -13px; }
 }
+
+/* ---- 読み込み中の形 (v3.25.0。VideoList.jsx の SkeletonCard と App.jsx の RouteFallback) ---- */
+/* 本物のカードと同じ枠に灰色の形を置く。動きを減らす設定 (prefers-reduced-motion) のときは、きらめきを出さず色だけ */
+div.wlext-skel { background: var(--bg-hover, #e5e5e5); position: relative; overflow: hidden; }
+.wlext-skel-line { height: 0.85rem; border-radius: 0.25rem; margin: 0.45rem 0 0.2rem; }
+.wlext-skel-line.short { width: 60%; }
+.wlext-skel-line.tiny { width: 35%; }
+.wlext-skel-line.title { height: 1.4rem; width: 40%; margin-bottom: 1.2rem; }
+@media (prefers-reduced-motion: no-preference) {
+    .wlext-skel::after {
+        content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+        animation: wlext-skel 1.4s ease-in-out infinite;
+    }
+}
+@keyframes wlext-skel { to { transform: translateX(100%); } }
+/* ダーク表示は地が暗いので、きらめきも弱める */
+.dark .wlext-skel::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent); }
+.wlext-routefb { padding-top: 4rem; min-height: 100vh; background: var(--bg-primary); }
+.wlext-routefb-body { max-width: 1400px; margin: 0 auto; padding: 1.4rem; }
+
+/* ---- クイックビュー (v3.25.0。ExtQuickView.jsx) ---- 下から出るシート。幅 640px 以上は中央に出す */
+.wlext-qv-overlay {
+    position: fixed; inset: 0; z-index: 6000;
+    display: flex; align-items: flex-end; justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+}
+.wlext-qv {
+    width: min(100%, 640px); max-height: 88vh; max-height: 88dvh;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg-modal, #fff); color: var(--text-primary, #222);
+    border: 1px solid var(--border-primary, #ddd); border-bottom: none; border-radius: 1rem 1rem 0 0;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
+}
+.wlext-qv:focus { outline: none; }
+.wlext-qv-grab { touch-action: none; cursor: grab; flex: none; padding: 0.5rem 1rem 0.2rem; }
+.wlext-qv-handle { display: block; width: 2.5rem; height: 0.3rem; border-radius: 0.2rem; background: var(--border-primary, #bbb); margin: 0 auto 0.4rem; }
+.wlext-qv-head { display: flex; align-items: flex-start; gap: 0.6rem; }
+.wlext-qv-title {
+    flex: 1; min-width: 0; margin: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.4; word-break: break-all;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.wlext-qv-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.4rem 1rem 0.8rem; }
+/* スクリーンショットの横帯。押すとその位置から開く */
+.wlext-qv-shots { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 0.4rem; margin: 0 -1rem; padding-inline: 1rem; scrollbar-width: thin; }
+.wlext-qv-shot {
+    flex: none; position: relative; width: 9.5rem; aspect-ratio: 16 / 9; padding: 0; border: none; border-radius: 0.4rem;
+    background: #000; overflow: hidden; cursor: pointer; scroll-snap-align: start;
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.wlext-qv-shot img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.wlext-qv-shot span { position: absolute; right: 4px; bottom: 4px; background: rgba(0, 0, 0, 0.8); color: #fff; font: 10px/1.3 monospace; padding: 0 4px; border-radius: 2px; }
+.wlext-qv-shot:focus-visible { outline: 2px solid var(--accent, #007acc); outline-offset: 2px; }
+.wlext-qv-cover img { width: 100%; max-height: 14rem; object-fit: contain; background: #000; border-radius: 0.4rem; display: block; }
+.wlext-qv-note { font-size: 0.78rem; color: var(--text-secondary, #888); margin-top: 0.3rem; }
+.wlext-qv-meta { display: flex; align-items: center; gap: 0.9rem; margin: 0.7rem 0 0.3rem; font-size: 0.85rem; }
+.wlext-qv-dur { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-secondary, #888); }
+.wlext-qv-pos { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--text-secondary, #888); margin: 0.3rem 0; }
+.wlext-qv-bar { flex: none; width: 5rem; height: 4px; border-radius: 2px; background: var(--bg-hover, #e5e5e5); overflow: hidden; }
+.wlext-qv-bar > div { height: 100%; background: var(--accent, #d55448); }
+.wlext-qv-row { display: flex; align-items: flex-start; gap: 0.4rem; margin: 0.5rem 0 0.2rem; font-size: 0.85rem; }
+.wlext-qv-row .wlext-ico { flex: none; margin-top: 0.2rem; color: var(--text-secondary, #888); }
+.wlext-qv-row a { color: var(--accent-text, var(--accent, #d55448)); text-decoration: none; }
+.wlext-qv-row a:hover { text-decoration: underline; }
+.wlext-qv-badges { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.5rem; }
+.wlext-qv-badges span { padding: 0.1rem 0.45rem; border: 1px solid var(--border-primary, #ccc); border-radius: 0.25rem; font-size: 0.7rem; color: var(--text-secondary, #888); }
+.wlext-qv-badges span.genre { border-color: var(--accent, #d55448); color: var(--text-primary, #222); }
+.wlext-qv-foot { flex: none; display: flex; gap: 0.6rem; padding: 0.7rem 1rem; border-top: 1px solid var(--border-primary, #ddd); }
+.wlext-qv-foot .wlext-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; }
+.wlext-qv-foot .wlext-btn-primary { flex: 1; }
+.wlext-qv .wlext-skel.wlext-qv-shot { cursor: default; }
+@media (min-width: 640px) {
+    .wlext-qv-overlay { align-items: center; }
+    .wlext-qv { border-bottom: 1px solid var(--border-primary, #ddd); border-radius: 0.6rem; }
+    .wlext-qv-handle { display: none; }
+    .wlext-qv-grab { cursor: default; padding-top: 0.8rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .wlext-qv-overlay { animation: wlext-qv-fade 160ms ease-out; }
+    .wlext-qv { animation: wlext-qv-up 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+    @media (min-width: 640px) { .wlext-qv { animation-name: wlext-qv-pop; animation-duration: 160ms; } }
+}
+@keyframes wlext-qv-fade { from { opacity: 0; } }
+@keyframes wlext-qv-up { from { transform: translateY(100%); } }
+@keyframes wlext-qv-pop { from { opacity: 0; transform: scale(0.97); } }

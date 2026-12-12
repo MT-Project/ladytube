@@ -52,7 +52,7 @@ async function doNameMarks(ids) {
     if (r.genres || r.tags) afterAction(null);
 }
 
-export default function ExtVideoMenu({ ids, anchor, done, onClose }) {
+export default function ExtVideoMenu({ ids, anchor, done, onClose, onQuickView }) {
     const menu = useRef(null);
     const del = useRef(null);
     useLayoutEffect(() => {
@@ -76,6 +76,8 @@ export default function ExtVideoMenu({ ids, anchor, done, onClose }) {
             <div className="wlext-sel-menu-backdrop" onClick={onClose} />
             <div ref={menu} className={'wlext-sel-menu' + (anchor ? ' wlext-sel-menu-anchored' : '')}>
                 {head && <div className="wlext-sel-menu-head">{head}</div>}
+                {/* クイックビュー (v3.25.0。検索画面のリスト表示の「⋮」から。VideoList.jsx が渡す) */}
+                {onQuickView && <div className="wlext-sel-menu-item" onClick={run(() => onQuickView())} {...pressable()}><Icon name="image" size={15} /><span>クイックビュー</span></div>}
                 <div className="wlext-sel-menu-item" onClick={run(doTags)} {...pressable()}><Icon name="tag" size={15} /><span>タグ追加</span></div>
                 <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaEdit').then(m => openExtDialog(m.ExtBulkMetaDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="pencil" size={15} /><span>詳細情報編集</span></div>
                 <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaSearch').then(m => openExtDialog(m.BulkMetaFetchDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="search" size={15} /><span>動画情報を取得</span></div>

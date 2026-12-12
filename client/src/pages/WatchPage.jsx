@@ -16,7 +16,7 @@ import { editShotTags } from '../utils/screenshotTags';
 import { openAutoShots } from '../utils/autoShots';
 
 // LadyTube: 長さ・サイズ・日時・場所は ExtFileInfo (ExtWatchMeta.jsx) が出す (v3.13.0)
-import { formatDuration, formatDate, videoName, formatYmd, formatYmAgo } from '../utils/formatters';
+import { formatDuration, formatDate, videoName, formatYmd, formatYmAgo, watchPath } from '../utils/formatters';
 import { api } from '../services/api';
 // LadyTube: 拡張メタデータの読み込み
 import { loadMeta } from '../utils/videoMeta';
@@ -477,7 +477,9 @@ export default function WatchPage() {
     const { id } = useParams();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const startTime = parseFloat(searchParams.get('t')) || undefined;
+    // LadyTube (v3.25.0): ?t=0 は先頭から (v3.24.0 までは 0 を「指定なし」と読み、前回の続きから始めていた)
+    const tParam = parseFloat(searchParams.get('t'));
+    const startTime = Number.isFinite(tParam) && tParam >= 0 ? tParam : undefined;
     const { showToast, confirm, showExtension, showThumbnailButton, showDisplayName } = useUI();
     const [video, setVideo] = useState(null);
     // LadyTube: 標準モード (動画の右に情報欄。ExtStandard.jsx)。端末に保存し、既定はシアターモード
@@ -1395,7 +1397,7 @@ export default function WatchPage() {
                     <h3 style={{ fontSize: '1rem', fontWeight: 'bold', marginBottom: '1rem', color: theme.colors.text.secondary }}>関連動画</h3>
                     <VideoList
                         videos={relatedVideos}
-                        onPlay={(v) => navigate(`/watch/${v.id}`)}
+                        onPlay={(v, o) => navigate(watchPath(v.id, o && o.t), { replace: !!(o && o.replace) })}
                         viewMode="grid-sm"
                         highlightedId={nextVideoId}
                         onVideoUpdate={(updatedVideo) => {

@@ -8,11 +8,10 @@ import ExtFacets, { ExtFilterChips } from '../components/ExtFacets';
 import { ExtSaveSearchButton } from '../components/ExtSavedSearch';
 import { Icon as ExtIcon } from '../components/ExtIcon';
 import Navbar from '../components/Navbar';
-import LoadingDots from '../components/LoadingDots';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { LayoutGrid, Square, List as ListIcon, ChevronLeft, ChevronRight, MonitorCog, RectangleHorizontal, Folder, Layers } from 'lucide-react';
 import { theme } from '../theme';
-import { removeExtension, groupMemberIds, THUMB_SIZES, thumbKind, storedViewMode, storedThumbSize, saveThumbSize } from '../utils/formatters';
+import { removeExtension, groupMemberIds, THUMB_SIZES, thumbKind, storedViewMode, storedThumbSize, saveThumbSize, watchPath } from '../utils/formatters';
 import ExtVideoMenu from '../components/ExtVideoMenu';
 import { captureQueue, QUEUE_STATE } from '../utils/playQueue';
 import { closeExtDialog, extDialogSnapshot } from '../utils/extDialog';
@@ -31,13 +30,6 @@ const styles = {
         background-color: ${theme.colors.bg.primary};
         color: ${theme.colors.text.primary};
         position: relative;
-    `,
-  listLoadingContainer: css`
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 4rem 0;
     `,
   content: css`
         margin: 0 auto;
@@ -213,24 +205,12 @@ const styles = {
             background-color: ${theme.colors.bg.hover};
         }
     `,
-  loadingContainer: css`
-        text-align: center;
-    `,
-  loadingText: css`
-        color: #9ca3af;
-        font-size: 0.875rem;
-    `,
   listContainer: css`
         width: 100%;
     `,
   videoCountBadge: css`
         font-size: 0.75rem;
         margin-right: 0.5rem;
-    `,
-  loadingDotsLarge: css`
-        font-size: 2rem;
-        margin-bottom: 1rem;
-        justify-content: center;
     `,
   categoryContainer: css`
         margin-bottom: 1.5rem;
@@ -401,6 +381,7 @@ export default function SearchPage() {
   const groupMembersRef = useRef(new Map());
   const [totalCount, setTotalCount] = useState(0);
   const [showDelayedLoading, setShowDelayedLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);   // LadyTube (v3.25.0): 最初の一覧が来たか。来るまでは灰色のカード (0 件と読み込み前を分ける)
   const [searchParams, setSearchParams] = useSearchParams();
 
   // LadyTube: 同じ品番の動画を1枚にまとめる (既定はまとめる。キーは v2.x の拡張機能から引き継いだもの)
@@ -526,6 +507,7 @@ export default function SearchPage() {
           loadingTimerRef.current = null;
         }
         setShowDelayedLoading(false);
+        setLoaded(true);
         setVideos(data.videos || []);
         (data.videos || []).forEach(v => { if (v.ext_group_ids) groupMembersRef.current.set(v.id, groupMemberIds(v)); });
 
@@ -542,6 +524,7 @@ export default function SearchPage() {
           console.error("List fetch error:", e);
           showToast(e.message || '検索に失敗しました', 'error');
           setVideos([]);
+          setLoaded(true);
         }
         if (!currentAbort.signal.aborted) {
           if (loadingTimerRef.current) {
@@ -616,7 +599,8 @@ export default function SearchPage() {
       .finally(() => setLoadingFolders(false));
   }, [categoryPath, isCategoryMode]);
 
-  const handleVideoClick = (video) => {
+  // opts: クイックビューから開くとき { t: 開始位置の秒, replace: 履歴の目印を置き換えて移る } (VideoList.jsx。v3.25.0)
+  const handleVideoClick = (video, opts) => {
     const videoId = typeof video === 'object' && video !== null ? video.id : video;
     sessionStorage.setItem('searchPageScroll', window.scrollY);
     // LadyTube: 連続再生の再生順 (v3.17.0)。一覧 (fetchVideos) と同じ条件・並び・まとめ表示で全件の id を控える。移るのは待たない
@@ -626,7 +610,7 @@ export default function SearchPage() {
     if (searchParams.get('path') && searchParams.get('path') !== 'root') queueParams.path = searchParams.get('path');
     if (localStorage.getItem('wlext_group_model') !== '0') queueParams.group = '1';
     captureQueue(queueParams);
-    navigate(`/watch/${videoId}`, { state: QUEUE_STATE });
+    navigate(watchPath(videoId, opts && opts.t), { state: QUEUE_STATE, replace: !!(opts && opts.replace) });
   };
 
   const totalPages = Math.ceil(totalCount / itemsPerPage);
@@ -906,15 +890,13 @@ export default function SearchPage() {
 
         {/* Video List */}
         <div className={styles.listContainer}>
-          {showDelayedLoading ? (
-            <div className={styles.listLoadingContainer}>
-              <LoadingDots className={styles.loadingDotsLarge} />
-              <div className={styles.loadingText}>読み込み中...</div>
-            </div>
+          {/* LadyTube (v3.25.0): 最初の一覧が来るまでと、1秒以上かかる読み直しは、灰色のカードを出す (v3.24.0 までは 1秒後に点だけ) */}
+          {showDelayedLoading || !loaded ? (
+            <VideoList videos={[]} loading={Math.min(itemsPerPage, viewMode === 'list' ? 8 : 12)} viewMode={viewMode} thumbSize={thumbSizes[thumbK]} />
           ) : (
             <VideoList
               videos={currentVideos}
-              onPlay={(video) => handleVideoClick(video.id)}
+              onPlay={(video, opts) => handleVideoClick(video.id, opts)}
               viewMode={viewMode}
               thumbSize={thumbSizes[thumbK]}
               onVideoUpdate={handleVideoUpdate}

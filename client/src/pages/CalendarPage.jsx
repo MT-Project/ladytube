@@ -12,7 +12,7 @@ import VideoList from '../components/VideoList';
 import { api } from '../services/api';
 import { theme } from '../theme';
 import { Icon } from '../components/ExtIcon';
-import { searchToken, storedViewMode, storedThumbSize, thumbKind } from '../utils/formatters';
+import { searchToken, storedViewMode, storedThumbSize, thumbKind, watchPath } from '../utils/formatters';
 
 const styles = {
     page: css`
@@ -321,7 +321,7 @@ export default function CalendarPage() {
                                 </div>
                             </div>
                         )}
-                        {sel && <CalendarList key={q} q={q} label={label} count={count} onPlay={(v) => navigate(`/watch/${v.id}`)} />}
+                        {sel && <CalendarList key={q} q={q} label={label} count={count} onPlay={(v, o) => navigate(watchPath(v.id, o && o.t), { replace: !!(o && o.replace) })} />}
                     </>
                 )}
             </div>
