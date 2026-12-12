@@ -331,6 +331,35 @@ body.wlext-std .wlext-meta-block .wlext-summary { display: none; }
    本体のボタンは小さい (2.2rem) ので、6px 上げて列の中央にそろえる */
 body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); }
 
+/* ---- 動画ページの丸ボタンの列 (v3.24.0) ----
+   PC: 列は display: contents で無いのと同じ。丸ボタンは上の規則で右下に浮かせる (標準モードは body.wlext-std の規則)。
+   640px 以下: 列を評価の行の下の横一列にして、浮かせない。名前の文字を添えた丸いチップで、足りなければ横にスクロール。
+   順は イメージ → ブックマーク → 動画情報 → タグ → 詳細 (PC の左から右と同じ) */
+.wlext-actionrow { display: contents; }
+.wlext-fab-label { display: none; }
+@media (max-width: 640px) {
+    .wlext-actionrow {
+        display: flex; gap: 0.5rem; margin: 0.7rem -1rem; padding: 0 1rem;
+        overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 1rem;
+    }
+    .wlext-actionrow::-webkit-scrollbar { display: none; }
+    body .wlext-actionrow > .wlext-actionbtn {
+        position: static; flex: none; width: auto; height: 2.75rem; padding: 0 0.95rem; gap: 0.4rem;
+        display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 999px; border: 1px solid var(--border-primary, #ccc); box-shadow: none; opacity: 1;
+        background: var(--bg-secondary, #eee); color: var(--text-primary, #333);
+        font: inherit; font-size: 0.85rem; white-space: nowrap; cursor: pointer;
+    }
+    body .wlext-actionrow > .wlext-actionbtn:hover,
+    body .wlext-actionrow > .wlext-actionbtn:active { background: var(--bg-hover, #ddd); color: var(--text-primary, #333); opacity: 1; }
+    body .wlext-actionrow > .wlext-actionbtn.on { color: var(--accent-text, #007acc); border-color: var(--accent-text, #007acc); }
+    .wlext-actionrow > .wlext-actionbtn svg { width: 18px; height: 18px; flex: none; }
+    .wlext-fab-label { display: inline; }
+    /* 評価の行・出演者・タグを動画の直下へ。カバー画像とスクリーンショットはその後ろ */
+    [data-wlext-std="content"] { display: flex; flex-direction: column; }
+    [data-wlext-std="content"] > [data-wlext-std="title"] { order: -1; }
+}
+
 /* ---- DMM 検索結果 ---- */
 .wlext-dmm-thumb {
     width: 120px; height: 86px; object-fit: contain; flex-shrink: 0;

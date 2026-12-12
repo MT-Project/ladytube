@@ -84,6 +84,17 @@ const styles = {
         display: flex;
         flex-wrap: wrap;
         gap: 0.25rem;
+        /* LadyTube: 幅 640px 未満は1行の横スクロール (v3.24.0。11項目が3段で最初の画面の約2割を占めていた) */
+        @media (max-width: 639px) {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; }
+            margin-left: -1.4rem;
+            margin-right: -1.4rem;
+            padding: 0.4rem 1.4rem;
+            scroll-padding-inline: 1.4rem;
+        }
     `,
     menuItem: css`
         font-size: 0.8rem;
@@ -100,6 +111,15 @@ const styles = {
         &:hover {
             color: ${theme.colors.accent.text};
             background: ${theme.colors.bg.hover};
+        }
+        @media (max-width: 639px) {
+            flex: none;
+            white-space: nowrap;
+        }
+        /* タッチ端末は押せる高さを 44px に (v3.24.0) */
+        @media (pointer: coarse) {
+            min-height: 2.75rem;
+            padding: 0.3rem 0.8rem;
         }
     `,
     dialogOverlay: css`

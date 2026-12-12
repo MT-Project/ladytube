@@ -19,7 +19,6 @@
 // 検索や出演者へのリンクは読み直さずに移る (v3.2.1 までは拡張の WL.searchBy / WL.openPerformer でページごと読み直していた)。
 // 中クリックは data-wlext-href を下で拾って新しいタブで開く (ボタンを中に持つチップがあり <a> にできないため。v3.2.1 までは拡張の core.js)。
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from './ExtIcon';
 import { ExtBookmarkButton, ExtStarsEdit } from './ExtCardParts';
@@ -207,7 +206,7 @@ export function ExtMetaBlock({ meta }) {
 }
 
 // 丸ボタン。以前と同じく body の末尾に置く (位置は womanlive-ext.css の .wlext-*-fab)
-export function ExtWatchFabs({ videoId }) {
+export function ExtWatchFabs({ videoId, children }) {
     const vid = String(videoId);
     const editMeta = () => {
         const meta = cachedMeta(vid);
@@ -215,17 +214,21 @@ export function ExtWatchFabs({ videoId }) {
         // 編集ダイアログは開くときに読む (v3.13.0。最初に読む JS を 500KB 未満に保つため)
         import('./ExtMetaEdit').then(m => openExtDialog(m.ExtMetaEditDialog, { vid, meta }));
     };
-    return createPortal(
-        <>
-            {/* 位置は CSS で決まる (右下に横一列。左から ブックマーク → 動画情報検索 → タグ編集 → 詳細情報を編集) */}
+    // v3.24.0: body への portal をやめ、タイトルの欄の「操作の列」(.wlext-actionrow) の中に置く。PC は列が display: contents で、
+    // 丸ボタンは今までどおり position: fixed で右下に並ぶ。640px 以下では列が動画の下の横一列になり、浮かせない (womanlive-ext.css)。
+    // children は本体のイメージリストの丸ボタン (列の左端)
+    return (
+        <div className="wlext-actionrow">
+            {children}
+            {/* 位置は CSS で決まる (PC は右下に横一列。左から ブックマーク → 動画情報検索 → タグ編集 → 詳細情報を編集) */}
             <ExtBookmarkButton id={videoId} fab />
             {/* 説明は検索を差し替えたもの (WL.metaSearchTitle) があればそれ。拡張は defer で読むが、ここは動画を読み込んでから描くので間に合う */}
-            <button className="wlext-search-fab" title={WL()?.metaSearchTitle || '動画情報を検索（品番でFANZA商品検索し、メタデータを自動設定）'} onClick={() => openMetaSearch(vid)}>
+            <button className="wlext-search-fab wlext-actionbtn" title={WL()?.metaSearchTitle || '動画情報を検索（品番でFANZA商品検索し、メタデータを自動設定）'} onClick={() => openMetaSearch(vid)}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <span className="wlext-fab-label">動画情報</span>
             </button>
-            <button className="wlext-tag-fab" title="タグを編集" onClick={() => openTagEditor(vid)}><Icon name="tag" size={22} /></button>
-            <button className="wlext-tag-fab wlext-edit-fab" title="詳細情報を編集" onClick={editMeta}><Icon name="pencil" size={22} /></button>
-        </>,
-        document.body
+            <button className="wlext-tag-fab wlext-actionbtn" title="タグを編集" onClick={() => openTagEditor(vid)}><Icon name="tag" size={22} /><span className="wlext-fab-label">タグ</span></button>
+            <button className="wlext-tag-fab wlext-edit-fab wlext-actionbtn" title="詳細情報を編集" onClick={editMeta}><Icon name="pencil" size={22} /><span className="wlext-fab-label">詳細</span></button>
+        </div>
     );
 }

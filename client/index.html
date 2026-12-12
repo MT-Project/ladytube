@@ -4,6 +4,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 上の帯の色。読み込み前は OS の明暗に合わせ、読み込んだあとはアプリの明暗 (UIContext.jsx) に合わせる。値は womanlive-ext.css の --bg-primary と同じ -->
+  <meta name="theme-color" content="#F9F9FF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/Logo-icon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="/Logo-icon-180.png" />
   <link rel="manifest" href="/pwa.json">

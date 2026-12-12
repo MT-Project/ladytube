@@ -1259,6 +1259,15 @@ export default function WatchPage() {
                         {meta && <ExtRating key={video.id + ':' + (meta.rating || 0)} videoId={video.id} value={meta.rating} />}
                     </div>
 
+                    {/* LadyTube: 丸ボタン。PC は右下に浮かせ、640px 以下は評価の行の下の操作の列 (v3.24.0。位置は womanlive-ext.css の .wlext-actionrow)。
+                        本体のタグ編集ボタン (FAB) の代わりに、動画情報を検索 / タグを編集 (グループ対応) / 詳細情報を編集。本体のイメージリストのボタンは列の左端 */}
+                    <ExtWatchFabs videoId={video.id}>
+                        <button onClick={toggleImageList} className={styles.imageListFab + ' wlext-actionbtn'} data-wlext-std="imagelist-fab" title="イメージリスト">
+                            <LayoutGrid size={16} />
+                            <span className="wlext-fab-label">イメージ</span>
+                        </button>
+                    </ExtWatchFabs>
+
                     {/* LadyTube: 出演者 (タグの上に、タグと同じ高さの枠で。v3.15.0) */}
                     {meta && <ExtPerformerPills meta={meta} />}
 
@@ -1271,13 +1280,6 @@ export default function WatchPage() {
                         ))}
                     </div>
 
-                    {/* FAB: Floating Image List Toggle Button */}
-                    <button onClick={toggleImageList} className={styles.imageListFab} data-wlext-std="imagelist-fab" title="イメージリスト">
-                        <LayoutGrid size={16} />
-                    </button>
-
-                    {/* LadyTube: 本体のタグ編集ボタン (FAB) の代わりに、動画情報を検索 / タグを編集 (グループ対応) / 詳細情報を編集 の丸ボタン */}
-                    <ExtWatchFabs videoId={video.id} />
                     {/* LadyTube: タイトル・動画ファイル名・作品紹介の文字を選んだときの「検索ワード」のボタン (v3.14.0) */}
                     <ExtPickWord />
                 </div>

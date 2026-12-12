@@ -90,6 +90,9 @@ export const UIProvider = ({ children }) => {
         } else {
             document.documentElement.classList.remove('dark');
         }
+        // LadyTube: スマホのブラウザの上の帯の色を、アプリの明暗の背景色に合わせる (OS の明暗と違っていても)
+        const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim();
+        if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', bg));
     }, [isDarkMode]);
 
     // Dialog State

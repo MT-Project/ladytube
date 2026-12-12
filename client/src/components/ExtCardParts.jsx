@@ -168,12 +168,13 @@ async function openBookmarkDialog(vid) {
 export function ExtBookmarkButton({ id, fab }) {
     const on = useSyncExternalStore(subscribeBookmarks, () => isBookmarked(id));
     return (
-        <button className={'wlext-bm-btn' + (fab ? ' wlext-bm-watch wlext-bm-fab' : '') + (on ? ' on' : '')} data-vid={id}
+        <button className={'wlext-bm-btn' + (fab ? ' wlext-bm-watch wlext-bm-fab wlext-actionbtn' : '') + (on ? ' on' : '')} data-vid={id}
             title={on ? 'ブックマーク済み（クリックで編集）' : 'ブックマークに追加'}
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); openBookmarkDialog(id); }}>
             {on
                 ? <svg width="100%" height="100%" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
                 : <Icon name="bookmark-add" size="100%" />}
+            {fab && <span className="wlext-fab-label">ブックマーク</span>}
         </button>
     );
 }

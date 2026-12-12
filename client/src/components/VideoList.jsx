@@ -163,6 +163,25 @@ const styles = {
             @media (min-width: 840px) {
                 grid-template-columns: repeat(auto-fill, minmax(20%, 1fr));
             }
+            /* LadyTube: 幅 640px 未満は、行を1段の横スクロールの棚にする (v3.24.0。2列で4段だった行が約 1/4 の高さになる)。
+               画面の端まで流し、次のカードを少し見せる。ホーム (padding 1.4rem) 専用 */
+            @media (max-width: 639px) {
+                display: flex;
+                width: auto;
+                gap: 0.6rem;
+                margin: 0 -1.4rem;
+                padding: 0 1.4rem;
+                overflow-x: auto;
+                scroll-snap-type: x mandatory;
+                scroll-padding-inline: 1.4rem;
+                scrollbar-width: none;
+                &::-webkit-scrollbar { display: none; }
+                & > * {
+                    flex: 0 0 62%;
+                    min-width: 0;
+                    scroll-snap-align: start;
+                }
+            }
         }
     `,
     listView: css`
@@ -533,6 +552,8 @@ function VideoCard({
     const isPausedRef = useRef(false);
     const showTagMenu = activeMenuId === video.id;
     const tagMenuRef = useRef(null);
+    // LadyTube: ホームの横スクロールの棚 (overflow-x: auto) は中の要素を切るので、メニューは画面に固定して「⋮」の下へ出す (v3.24.0)
+    const [homeMenuPos, setHomeMenuPos] = useState(null);
     const isHoveredRef = useRef(false);
 
     const isNative = video && video.use_transcode === 0;
@@ -762,6 +783,7 @@ function VideoCard({
             <div
                 ref={tagMenuRef}
                 className={styles.tagMenu}
+                style={viewMode === 'home' && homeMenuPos ? { position: 'fixed', top: homeMenuPos.top, right: homeMenuPos.right, maxHeight: homeMenuPos.maxHeight } : undefined}
                 onClick={e => e.stopPropagation()}
                 onMouseDown={e => e.stopPropagation()}
             >
@@ -943,7 +965,15 @@ function VideoCard({
                         } : undefined}
                     >
                         <div
-                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setActiveMenuId(showTagMenu ? null : video.id); }}
+                            onClick={(e) => {
+                                e.preventDefault(); e.stopPropagation();
+                                if (!showTagMenu && viewMode === 'home') {
+                                    const b = e.currentTarget.getBoundingClientRect();
+                                    const top = b.bottom + 4;
+                                    setHomeMenuPos({ top, right: Math.max(8, window.innerWidth - b.right), maxHeight: Math.max(120, Math.min(300, window.innerHeight - top - 8)) });
+                                }
+                                setActiveMenuId(showTagMenu ? null : video.id);
+                            }}
                             onMouseDown={(e) => e.stopPropagation()}
                             className={`${styles.menuBtn} ${showTagMenu ? styles.menuBtnActive : ''}`}
                         >
