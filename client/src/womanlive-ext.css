@@ -211,7 +211,7 @@
 .wlext-link:hover { text-decoration: underline; }
 /* 文字の前に置くアイコン (「名称変更」「削除」「編集」、ボタンの「…を一括削除」) */
 .wlext-link > .wlext-ico { vertical-align: -1px; margin-right: 2px; }
-.wlext-btn > .wlext-ico-trash { vertical-align: -2px; margin-right: 4px; }
+.wlext-btn > .wlext-ico-trash, .wlext-btn > .wlext-ico-film { vertical-align: -2px; margin-right: 4px; }
 .wlext-multi { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; }
 /* 値(包含リンク) + 除外ボタン のペア */
 .wlext-val-pair { display: inline-flex; align-items: center; }
@@ -1865,3 +1865,25 @@ div.wlext-skel { background: var(--bg-hover, #e5e5e5); position: relative; overf
 @keyframes wlext-qv-fade { from { opacity: 0; } }
 @keyframes wlext-qv-up { from { transform: translateY(100%); } }
 @keyframes wlext-qv-pop { from { opacity: 0; transform: scale(0.97); } }
+
+/* ---- 出演者のお気に入り (v3.26.0。ExtFavButton.jsx) ---- */
+.wlext-fav-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+    border: 1px solid var(--border-primary, #ddd); border-radius: 999px; background: transparent;
+    color: var(--text-secondary, #888); padding: 0.2rem 0.75rem; font-size: 0.85rem; line-height: 1.3; cursor: pointer;
+}
+.wlext-fav-btn:hover, .wlext-fav-btn.on { color: var(--accent-text, #007acc); border-color: var(--accent-text, #007acc); }
+.wlext-fav-btn.on .wlext-ico { fill: currentColor; }
+.wlext-pp-rating .wlext-fav-btn { margin-bottom: 0.3rem; }
+/* 一覧のカードでは、画像の左上の丸 (右上の本数と対) */
+.wlext-plist-img .wlext-fav-btn {
+    position: absolute; top: 5px; left: 5px; z-index: 2; width: 26px; height: 26px; padding: 0;
+    border: none; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 14px;
+}
+.wlext-plist-img .wlext-fav-btn:hover, .wlext-plist-img .wlext-fav-btn.on { color: #fff; background: var(--accent-solid, #007acc); }
+.wlext-plist-more { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; margin: 1.2rem 0 0.5rem; }
+@media (pointer: coarse) {
+    .wlext-fav-btn { min-height: 2.5rem; }
+    .wlext-plist-img .wlext-fav-btn { min-height: 0; }
+    .wlext-plist-img .wlext-fav-btn::after { content: ''; position: absolute; inset: -9px; }
+}

@@ -24,6 +24,8 @@ export const extApi = {
     updatePerformer: (id, p) => extSend('PUT', '/ext/api/performer/' + id, p),
     performerImageUrl: (id, bust) => '/ext/api/performer/' + id + '/image' + (bust ? '?t=' + bust : ''),
     setPerformerImage: (id, dataUrl) => extSend('POST', '/ext/api/performer/' + id + '/image', { image: dataUrl }),
+    setPerformerFav: (id, fav) => extSend('PUT', '/ext/api/performer/' + id + '/fav', { fav }),
+    setPerformersFav: (ids, fav) => extSend('POST', '/ext/api/performers/fav', { ids, fav }),
     performerVideos: (id) => extGet('/ext/api/performer/' + id + '/videos'),
     performerScreenshots: (id, sort, limit) => extGet('/ext/api/performer/' + id + '/screenshots?limit=' + (limit || 8) + (sort ? '&sort=' + sort : '')),
     getPerformerTags: () => extGet('/ext/api/performer-tags'),

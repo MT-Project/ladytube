@@ -145,6 +145,7 @@ function initSchema() {
     addCol('', 'ext_video_meta', 'summary TEXT');
     addCol(S, 'ext_performers', 'urls TEXT');
     addCol('', 'ext_video_meta', 'url TEXT');   // v3.15.0: 作品のページの URL
+    addCol(S, 'ext_performers', 'fav INTEGER DEFAULT 0');   // v3.26.0: 出演者のお気に入り (0/1。全ライブラリ共通)
 
     initialized = true;
     console.log('[LadyTube] スキーマを初期化しました');

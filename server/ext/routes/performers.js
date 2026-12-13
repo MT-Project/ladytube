@@ -54,6 +54,7 @@ function rowToPerformer(row, includeImageFlag = true) {
         rating: row.rating || 0,
         tags: splitList(row.tags),
         urls: splitList(row.urls),
+        fav: !!row.fav,
         has_image: includeImageFlag ? !!row.has_image : undefined,
     };
 }
@@ -88,7 +89,7 @@ exports.all = (req, res) => {
     try {
         const rows = db.prepare(`
             SELECT id, name, furigana, birthday, height, weight, bust, cup, waist, hip,
-                   blood_type, rating, aliases, tags, (image IS NOT NULL) AS has_image
+                   blood_type, rating, aliases, tags, fav, (image IS NOT NULL) AS has_image
             FROM ext_performers
         `).all();
 
@@ -120,7 +121,7 @@ exports.all = (req, res) => {
             id: r.id, name: r.name || '', furigana: r.furigana || '', birthday: r.birthday || '',
             height: r.height || '', weight: r.weight || '', bust: r.bust || '', cup: r.cup || '',
             waist: r.waist || '', hip: r.hip || '', blood_type: r.blood_type || '', rating: r.rating || 0,
-            tags: splitList(r.tags), has_image: !!r.has_image, dup: dupIds.has(r.id),
+            tags: splitList(r.tags), fav: !!r.fav, has_image: !!r.has_image, dup: dupIds.has(r.id),
             videoCount: countMap.get(r.id) || 0
         }));
         res.json(out);
@@ -236,6 +237,34 @@ exports.update = (req, res) => {
         res.json({ success: true });
     } catch (e) {
         console.error('[ext performer update]', e);
+        res.status(500).json({ error: e.message });
+    }
+};
+
+// PUT /ext/api/performer/:id/fav  {fav: true|false}  お気に入りの切り替え (v3.26.0。全ライブラリ共通)
+// 情報の編集ではないので updated_at は変えない。update に混ぜないのは、update が本文の全項目で書き直すため
+exports.setFav = (req, res) => {
+    try {
+        const r = db.prepare('UPDATE ext_performers SET fav = ? WHERE id = ?').run(req.body && req.body.fav ? 1 : 0, req.params.id);
+        if (!r.changes) return res.status(404).json({ error: 'performer not found' });
+        res.json({ success: true });
+    } catch (e) {
+        console.error('[ext performer fav]', e);
+        res.status(500).json({ error: e.message });
+    }
+};
+
+// POST /ext/api/performers/fav  {ids: [...], fav: true|false}  出演者一覧の選択モードからまとめて
+exports.setFavMany = (req, res) => {
+    try {
+        const b = req.body || {};
+        const ids = (Array.isArray(b.ids) ? b.ids : []).map(n => parseInt(n, 10)).filter(n => !isNaN(n));
+        const upd = db.prepare('UPDATE ext_performers SET fav = ? WHERE id = ?');
+        let changed = 0;
+        db.transaction(() => ids.forEach(id => { changed += upd.run(b.fav ? 1 : 0, id).changes; }))();
+        res.json({ success: true, changed });
+    } catch (e) {
+        console.error('[ext performers fav]', e);
         res.status(500).json({ error: e.message });
     }
 };

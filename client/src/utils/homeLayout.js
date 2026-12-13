@@ -13,16 +13,19 @@ export const HOME_ROWS = {
     unwatched: { name: '未再生', q: '@play:unwatched', sort: 'random', seed: 2, about: '未再生の動画をランダムに' },
     rated: { name: '高評価', q: '@rating:>=4', sort: 'random', seed: 3, about: '評価4以上の動画をランダムに' },
     pickup: { name: 'PICKUP', q: '', sort: 'random', seed: 1, about: 'すべての動画からランダムに' },
+    // v3.26.0。お気に入りの出演者がいなければ中身が空で、行は出ない (ホームは空の行を出さない)
+    fav: { name: 'お気に入りの新着', q: '@fav:any', sort: 'updated_desc', about: 'お気に入りの出演者が出ている動画を、新しい順に', showNew: true },
 };
 export const HOME_COUNTS = [4, 8, 12];
 
-// 保存が無いときは v3.7.0 までのホームと同じ並び。保存に無い組み込みの行は、隠した行として後ろに足す (編集の画面に出すため)
+// 保存が無いときは v3.7.0 までのホームと同じ並び。保存に無い組み込みの行は、隠した行として後ろに足す (編集の画面に出すため)。
+// ただし showNew の行 (お気に入りの新着) は、保存が無い・古い保存のときも出した行として足す (使う人が気づけるように。外した行は保存に残るので戻らない)
 export function normalizeHomeLayout(saved) {
     const base = saved && Array.isArray(saved.rows) ? saved
         : { rows: ['new', 'continue', 'recent'].map(type => ({ type, show: true })) };
     const rows = base.rows.filter(r => r && (r.type === 'saved' || HOME_ROWS[r.type]))
         .map(r => ({ ...r, name: r.name || '', count: r.count || 8, show: r.show !== false }));
-    Object.keys(HOME_ROWS).forEach(type => { if (!rows.some(r => r.type === type)) rows.push({ type, show: false, name: '', count: 8 }); });
+    Object.keys(HOME_ROWS).forEach(type => { if (!rows.some(r => r.type === type)) rows.push({ type, show: !!HOME_ROWS[type].showNew, name: '', count: 8 }); });
     return { carousel: base.carousel !== false, menu: base.menu !== false, rows };
 }
 

@@ -33,7 +33,7 @@ exports.save = (req, res) => {
 //  組み込みの行の中身と既定の並びは画面の client/src/utils/homeLayout.js が持つ。保存が無いとき GET は null
 // =============================================================
 const HOME_KEY = 'ext_home_layout';
-const HOME_TYPES = ['new', 'pickup', 'continue', 'recent', 'unwatched', 'rated', 'next', 'saved'];
+const HOME_TYPES = ['new', 'pickup', 'continue', 'recent', 'unwatched', 'rated', 'next', 'fav', 'saved'];
 const HOME_MAX = 30;
 const HOME_COUNTS = [4, 8, 12];
 

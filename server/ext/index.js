@@ -308,6 +308,8 @@ module.exports = function setupExt(app) {
     app.post('/ext/api/performers', performers.create);
     app.get('/ext/api/performer/:id', performers.get);
     app.put('/ext/api/performer/:id', performers.update);
+    app.put('/ext/api/performer/:id/fav', performers.setFav);
+    app.post('/ext/api/performers/fav', performers.setFavMany);
     app.get('/ext/api/performer/:id/image', performers.getImage);
     app.post('/ext/api/performer/:id/image', performers.setImage);
     app.get('/ext/api/performer/:id/videos', performers.relatedVideos);

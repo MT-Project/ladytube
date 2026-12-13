@@ -271,11 +271,12 @@ export default function ExtFacets({ q, path, sort, group, onApply, contentRef })
 /* ---------- 絞り込み中の条件のチップ (v3.21.0) ---------- */
 // 検索語の @項目 を1つずつチップにし、× でその1つだけ外す。絞り込みメニューが閉じていても (スマホは既定で閉じる) 何で絞っているかが分かる。
 // キーワードは検索欄に出ているのでチップにしない。値の言葉は絞り込みメニューと同じ (視聴の3つは server/ext/routes/search.js の PLAY_LABEL)
-const FIELD_LABEL = { ...Object.fromEntries(SECTIONS.map(s => [s.field, s.label])), rating: '評価', duration: '再生時間' };
+const FIELD_LABEL = { ...Object.fromEntries(SECTIONS.map(s => [s.field, s.label])), rating: '評価', duration: '再生時間', fav: 'お気に入り' };
 const PLAY_LABEL = { unwatched: '未再生', partial: '視聴途中', next: '次のパート' };
 const OP_LABEL = { '>=': '以上', '<=': '以下', '>': 'より上', '<': '未満', '=': '' };
 function chipText(t) {
     const label = FIELD_LABEL[t.field];
+    if (t.field === 'fav' && t.value === 'any') return 'お気に入りの出演者';
     if (!label) return t.field + ':' + t.value;   // 手で書いた項目 (@release など) はそのまま見せる
     if (t.field === 'rating' || t.field === 'duration') {
         const m = /^(>=|<=|>|<|=)?\s*(\d+)$/.exec(String(t.value).trim());

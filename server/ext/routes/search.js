@@ -170,6 +170,12 @@ function buildConditions(tokens) {
                 ids.forEach(i => params.push(i));
                 break;
             }
+            case 'fav':
+                // お気に入りの出演者が出ている動画 (v3.26.0。値は any だけ)。出演者の表は全ライブラリ共通 (追加ライブラリでは shared)
+                where.push(value === 'any'
+                    ? "EXISTS (SELECT 1 FROM ext_performers fp WHERE fp.fav = 1 AND ('\n' || IFNULL(e.performers,'') || '\n') LIKE '%\n' || fp.id || '\n%')"
+                    : '1 = 0');
+                break;
             // --- 除外 (含まない) 検索 ---
             case 'notmaker': where.push("IFNULL(e.maker,'') != ? COLLATE NOCASE"); params.push(value); break;
             case 'notseries': where.push("IFNULL(e.series,'') != ? COLLATE NOCASE"); params.push(value); break;

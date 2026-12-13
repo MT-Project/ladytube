@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ExtListPage } from '../components/ExtListParts';
 import { ExtStarsEdit } from '../components/ExtCardParts';
+import ExtFavButton from '../components/ExtFavButton';
 import { Icon } from '../components/ExtIcon';
 import ExtSlot from '../components/ExtSlot';
 import { ExtDialog } from '../components/ExtDialog';
@@ -237,6 +238,12 @@ function PerformerView({ id }) {
         setPerf(next);
         try { await extApi.updatePerformer(id, next); } catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
+    // お気に入り (v3.26.0)。情報の保存 (save) とは別の API。先に画面を変え、失敗したら戻す
+    const toggleFav = () => {
+        const fav = !perf.fav;
+        setPerf(p => ({ ...p, fav }));
+        extApi.setPerformerFav(id, fav).catch(e => { setPerf(p => ({ ...p, fav: !fav })); toast('保存に失敗: ' + e.message, 'error'); });
+    };
     const pickAndCrop = () => {
         const input = document.createElement('input');
         input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
@@ -281,6 +288,7 @@ function PerformerView({ id }) {
                             <HeaderEdit as="div" className="wlext-pp-furigana" value={perf.furigana} empty="ふりがな未設定" onSave={(v) => save({ furigana: v })} />
                         </div>
                         <div className="wlext-pp-rating">
+                            <ExtFavButton on={perf.fav} onToggle={toggleFav} label="お気に入り" />
                             <ExtStarsEdit value={perf.rating || 0} onChange={(n) => save({ rating: n })} />
                             <PerfLinks urls={perf.urls || []} onEdit={() => openExtDialog(UrlsDialog, { urls: perf.urls || [], onSave: (arr) => save({ urls: arr }) })} />
                         </div>
