@@ -27,6 +27,7 @@ import ExtSlot from './ExtSlot';
 import { toast } from '../utils/toast';
 import { lightbox } from '../utils/imageDialogs';
 import { pressable } from '../utils/pressable';
+import { openInApp, videoFileUrl } from '../utils/openInApp';
 import { videoName } from '../utils/formatters';
 import { ExtStarsEdit } from './ExtCardParts';
 import { cachedMeta, saveRating } from '../utils/videoMeta';
@@ -92,22 +93,9 @@ export function CoverCard({ videoId }) {
     );
 }
 
-// Android は intent: でアプリ選択に渡せる。開けなければ元の URL へ戻る (browser_fallback_url)。
-// iOS などは別タブで開く (標準プレイヤーで再生し、共有メニューから他アプリへ渡せる)。
-function openInApp(url) {
-    if (/Android/i.test(navigator.userAgent)) {
-        const scheme = location.protocol.replace(':', '');
-        location.href = 'intent://' + url.replace(/^https?:\/\//, '') +
-            '#Intent;scheme=' + scheme +
-            ';action=android.intent.action.VIEW;type=video/*' +
-            ';S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
-        return;
-    }
-    window.open(url, '_blank', 'noopener');
-}
-
+// アプリで開く処理は utils/openInApp.js (v3.27.0 で検索結果のメニューと共用にした)
 export function MobileActions({ videoId, boxClassName, buttonClassName }) {
-    const url = location.origin + '/ext/api/video/' + videoId + '/file';   // 常に元ファイル (routes/file.js)
+    const url = videoFileUrl(videoId);
     return (
         <div className={boxClassName + ' wlext-mobileact'}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

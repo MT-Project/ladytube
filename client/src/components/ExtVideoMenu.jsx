@@ -5,6 +5,9 @@
 //   ファイル名からジャンル・タグを付ける (v3.22.0。ファイル名のカスタムの表から) /
 //   ファイル名を変更 (1本のとき) かファイル名をルールで変更 (2本以上。どちらも v3.12.0・PC だけ。ExtRename.jsx) / 削除。ids は対象の動画 (まとめたカードは中の動画すべて。呼ぶ側が広げる)。
 // 差し込み口 WL.videoMenuExtras に足した「項目を作る関数 (ids, close) => 要素」は「動画の削除」の上に並ぶ。
+// 1本のとき (v3.27.0。動画ページと同じ操作): フォルダーを開く・アプリで再生 (PC)、端末に保存・アプリで開く (タッチ端末)。
+//  ・動画ページの「その他」(ExtWatchMeta.jsx の ExtWatchFabs): watch を付けて開く。ページにボタンがある項目 (タグ・詳細・動画情報・ブックマーク・
+//    フォルダー/アプリ・端末に保存) は出さない。onDeleted は動画を削除したあと (ページを離れる)。ほかの操作のあとはページが library-updated で読み直す
 // done は操作が終わったら呼ぶ (選択の解除)。見た目は womanlive-ext.css の .wlext-sel-menu-* / .wlext-bm-dlg-*。
 // タグ追加は ExtPresetTagDialog.jsx、詳細情報編集は ExtMetaEdit.jsx の ExtBulkMetaDialog (開くときに読む。v3.13.0)、
 // 動画情報を取得は ExtMetaSearch.jsx の BulkMetaFetchDialog (開くときに読む。v3.15.0)。
@@ -20,10 +23,16 @@ import { toast } from '../utils/toast';
 import { pressable } from '../utils/pressable';
 import { openRenameDialog, openRuleRenameDialog } from '../utils/fileRule';
 import { openAutoShots } from '../utils/autoShots';
+import { openInApp, saveToDevice, videoFileUrl } from '../utils/openInApp';
+import { api } from '../services/api';
 import ExtPresetTagDialog from './ExtPresetTagDialog';
 import { loadVideoTagPresets, saveVideoTagPresets } from '../utils/tagPresets';
 
 const muted = { fontSize: '0.8rem', color: 'var(--text-secondary,#888)' };
+const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;   // 動画ページ (WatchPage.jsx) と同じ判定
+
+// 動画ページの「フォルダーを開く」「アプリで再生」と同じ (サーバーを動かしている PC で開く)
+const openOnPC = (call, what) => (ids) => call(ids[0]).catch(e => toast(what + 'に失敗しました: ' + e.message, 'error'));
 
 // 操作のあと: 選択を解いて (done)、一覧を取り直させる
 function afterAction(done) {
@@ -52,7 +61,7 @@ async function doNameMarks(ids) {
     if (r.genres || r.tags) afterAction(null);
 }
 
-export default function ExtVideoMenu({ ids, anchor, done, onClose, onQuickView }) {
+export default function ExtVideoMenu({ ids, anchor, done, onClose, onQuickView, watch, onDeleted }) {
     const menu = useRef(null);
     const del = useRef(null);
     useLayoutEffect(() => {
@@ -78,10 +87,21 @@ export default function ExtVideoMenu({ ids, anchor, done, onClose, onQuickView }
                 {head && <div className="wlext-sel-menu-head">{head}</div>}
                 {/* クイックビュー (v3.25.0。検索画面のリスト表示の「⋮」から。VideoList.jsx が渡す) */}
                 {onQuickView && <div className="wlext-sel-menu-item" onClick={run(() => onQuickView())} {...pressable()}><Icon name="image" size={15} /><span>クイックビュー</span></div>}
-                <div className="wlext-sel-menu-item" onClick={run(doTags)} {...pressable()}><Icon name="tag" size={15} /><span>タグ追加</span></div>
-                <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaEdit').then(m => openExtDialog(m.ExtBulkMetaDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="pencil" size={15} /><span>詳細情報編集</span></div>
-                <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaSearch').then(m => openExtDialog(m.BulkMetaFetchDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="search" size={15} /><span>動画情報を取得</span></div>
-                <div className="wlext-sel-menu-item" onClick={run(doBookmark)} {...pressable()}><Icon name="bookmark-add" size={15} /><span>ブックマーク追加</span></div>
+                {!watch && <>
+                    <div className="wlext-sel-menu-item" onClick={run(doTags)} {...pressable()}><Icon name="tag" size={15} /><span>タグ追加</span></div>
+                    <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaEdit').then(m => openExtDialog(m.ExtBulkMetaDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="pencil" size={15} /><span>詳細情報編集</span></div>
+                    <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaSearch').then(m => openExtDialog(m.BulkMetaFetchDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="search" size={15} /><span>動画情報を取得</span></div>
+                    <div className="wlext-sel-menu-item" onClick={run(doBookmark)} {...pressable()}><Icon name="bookmark-add" size={15} /><span>ブックマーク追加</span></div>
+                    {/* 1本のときだけ、動画ページと同じ「フォルダーを開く / アプリで再生」(PC) と「端末に保存 / アプリで開く」(タッチ端末)。v3.27.0 */}
+                    {ids.length === 1 && isLocalPC && !isTouch && <>
+                        <div className="wlext-sel-menu-item" onClick={run(openOnPC(api.openVideoFolder, 'フォルダーを開くの'))} {...pressable()}><Icon name="folder" size={15} /><span>フォルダーを開く</span></div>
+                        <div className="wlext-sel-menu-item" onClick={run(openOnPC(api.openVideoApp, 'アプリの実行'))} {...pressable()}><Icon name="play" size={15} /><span>アプリで再生</span></div>
+                    </>}
+                    {ids.length === 1 && isTouch && <>
+                        <div className="wlext-sel-menu-item" onClick={run((ids) => saveToDevice(videoFileUrl(ids[0])))} {...pressable()}><Icon name="download" size={15} /><span>端末に保存</span></div>
+                        <div className="wlext-sel-menu-item" onClick={run((ids) => openInApp(videoFileUrl(ids[0])))} {...pressable()}><Icon name="external-link" size={15} /><span>アプリで開く</span></div>
+                    </>}
+                </>}
                 {/* スクリーンショットの自動作成 (v3.19.0)。終わったら一覧のスクリーンショット枚数を読み直す */}
                 <div className="wlext-sel-menu-item" onClick={run((ids) => openAutoShots(ids, () => window.dispatchEvent(new Event('library-updated'))))} {...pressable()}><Icon name="camera" size={15} /><span>スクリーンショットを自動作成</span></div>
                 <div className="wlext-sel-menu-item" onClick={run(doModelNo)} {...pressable()}><Icon name="hash" size={15} /><span>品番をファイル名から設定</span></div>
@@ -90,7 +110,7 @@ export default function ExtVideoMenu({ ids, anchor, done, onClose, onQuickView }
                     onClick={run((ids) => (!isLocalPC ? toast('ファイル名の変更は、' + PC_ONLY, 'error') : ids.length === 1 ? openRenameDialog(String(ids[0])) : openRuleRenameDialog(ids)))} {...pressable()}>
                     <Icon name="pencil" size={15} /><span>{ids.length === 1 ? 'ファイル名を変更' : 'ファイル名をルールで変更'}</span></div>
                 <div ref={del} className={'wlext-sel-menu-item danger' + (isLocalPC ? '' : ' disabled')} title={isLocalPC ? '' : '動画の削除は、' + PC_ONLY}
-                    onClick={run((ids, done) => (isLocalPC ? openExtDialog(DeleteDialog, { ids, done }) : toast('動画の削除は、' + PC_ONLY, 'error')))} {...pressable()}><Icon name="trash" size={15} /><span>動画の削除</span></div>
+                    onClick={run((ids, done) => (isLocalPC ? openExtDialog(DeleteDialog, { ids, done: onDeleted || done }) : toast('動画の削除は、' + PC_ONLY, 'error')))} {...pressable()}><Icon name="trash" size={15} /><span>動画の削除</span></div>
             </div>
         </>,
         document.body

@@ -300,10 +300,10 @@ body.wlext-std .wlext-meta-block .wlext-summary { display: none; }
 /* ---- 動画情報検索 FAB (品番でFANZA検索) ---- */
 .wlext-search-fab {
     position: fixed;
-    /* 右下に横一列 (v3.9.0。v3.8.0 までは縦に積んでいた)。右から 詳細情報を編集(2rem)・タグ編集(5.5rem)・動画情報検索(9rem)・
-       ブックマーク(12.5rem)・本体のイメージリスト(16rem)。標準モードは下の body.wlext-std の規則で少し右下へ寄せる */
+    /* 右下に横一列 (v3.9.0。v3.8.0 までは縦に積んでいた)。右から その他(2rem。v3.27.0)・詳細情報を編集(5.5rem)・タグ編集(9rem)・
+       動画情報検索(12.5rem)・ブックマーク(16rem)・本体のイメージリスト(19.5rem)。標準モードは下の body.wlext-std の規則で少し右下へ寄せる */
     bottom: 2rem;
-    right: 9rem;
+    right: 12.5rem;
     width: 3rem; height: 3rem; border-radius: 50%;
     background-color: var(--accent-solid, #007acc);
     opacity: 0.7; color: #fff; border: none; cursor: pointer;
@@ -317,7 +317,7 @@ body.wlext-std .wlext-meta-block .wlext-summary { display: none; }
 .wlext-tag-fab {
     position: fixed;
     bottom: 2rem;
-    right: 5.5rem;   /* 詳細情報を編集 (.wlext-edit-fab。本家のタグ編集ボタンの位置 2rem) の左 */
+    right: 9rem;   /* 詳細情報を編集 (.wlext-edit-fab) の左 */
     width: 3rem; height: 3rem; border-radius: 50%;
     background-color: var(--accent-solid, #007acc);
     opacity: 0.7; color: #fff; border: none; cursor: pointer;
@@ -326,15 +326,16 @@ body.wlext-std .wlext-meta-block .wlext-summary { display: none; }
     z-index: 100;
 }
 .wlext-tag-fab:hover { opacity: 1; }
-.wlext-tag-fab.wlext-edit-fab { right: 2rem; }
+.wlext-tag-fab.wlext-edit-fab { right: 5.5rem; }
+.wlext-tag-fab.wlext-more-fab { right: 2rem; }   /* その他 (v3.27.0。ExtVideoMenu.jsx を1本分で開く) */
 /* 本体のイメージリストの丸ボタン (WatchPage.jsx。本体は詳細情報を編集の左 right: 5.5rem に置く) を列の左端へ。
    本体のボタンは小さい (2.2rem) ので、6px 上げて列の中央にそろえる */
-body [data-wlext-std="imagelist-fab"] { right: 16rem; bottom: calc(2rem + 6px); }
+body [data-wlext-std="imagelist-fab"] { right: 19.5rem; bottom: calc(2rem + 6px); }
 
 /* ---- 動画ページの丸ボタンの列 (v3.24.0) ----
    PC: 列は display: contents で無いのと同じ。丸ボタンは上の規則で右下に浮かせる (標準モードは body.wlext-std の規則)。
    640px 以下: 列を評価の行の下の横一列にして、浮かせない。名前の文字を添えた丸いチップで、足りなければ横にスクロール。
-   順は イメージ → ブックマーク → 動画情報 → タグ → 詳細 (PC の左から右と同じ) */
+   順は イメージ → ブックマーク → 動画情報 → タグ → 詳細 → その他 (PC の左から右と同じ) */
 .wlext-actionrow { display: contents; }
 .wlext-fab-label { display: none; }
 @media (max-width: 640px) {
@@ -1184,11 +1185,11 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 .wlext-bm-watch {
     width: 24px; height: 24px; margin-left: 0.5rem; vertical-align: middle;
 }
-/* 動画ページ: ブックマークを FAB 化 (右下の横一列で、動画情報検索=9rem の左) */
+/* 動画ページ: ブックマークを FAB 化 (右下の横一列で、動画情報検索=12.5rem の左) */
 .wlext-bm-btn.wlext-bm-fab {
     position: fixed;
     bottom: 2rem;
-    right: 12.5rem;
+    right: 16rem;
     width: 3rem; height: 3rem;
     border-radius: 50%;
     background-color: var(--accent-solid, #007acc);
@@ -1718,17 +1719,18 @@ body.wlext-std .wlext-std-head {
 .wlext-std-sec-n { font-weight: normal; margin-left: 2px; }
 .wlext-std-msg { padding: 12px 4px; font-size: 0.85rem; color: var(--text-secondary, #999); }
 
-/* 右下のボタン (詳細情報を編集・タグ編集・動画情報検索・ブックマーク・本家のイメージリスト) は、
+/* 右下のボタン (その他・詳細情報を編集・タグ編集・動画情報検索・ブックマーク・本家のイメージリスト) は、
    右欄の一覧に重なる幅を減らすため、シアターモードより右下へ寄せる (並びは同じ横一列) */
 body.wlext-std .wlext-edit-fab,
 body.wlext-std .wlext-tag-fab,
 body.wlext-std .wlext-search-fab,
 body.wlext-std .wlext-bm-fab { bottom: 1rem; }
-body.wlext-std .wlext-edit-fab { right: 1rem; }
-body.wlext-std .wlext-tag-fab:not(.wlext-edit-fab) { right: 4.5rem; }
-body.wlext-std .wlext-search-fab { right: 8rem; }
-body.wlext-std .wlext-bm-fab { right: 11.5rem; }
-body.wlext-std [data-wlext-std="imagelist-fab"] { right: 15rem; bottom: calc(1rem + 6px); }
+body.wlext-std .wlext-edit-fab { right: 4.5rem; }
+body.wlext-std .wlext-tag-fab:not(.wlext-edit-fab) { right: 8rem; }
+body.wlext-std .wlext-tag-fab.wlext-more-fab { right: 1rem; }
+body.wlext-std .wlext-search-fab { right: 11.5rem; }
+body.wlext-std .wlext-bm-fab { right: 15rem; }
+body.wlext-std [data-wlext-std="imagelist-fab"] { right: 18.5rem; bottom: calc(1rem + 6px); }
 /* カバーとサムネイル: カバーは右欄の幅いっぱい。スクリーンショットは大きさ変更の幅を最小にして列に詰め、余りは広げて埋める */
 body.wlext-std [data-wlext-std="screenshots"] { display: flex; flex-direction: column; gap: 6px; }
 body.wlext-std .wlext-ss-resize { position: static; order: -1; align-self: flex-end; }   /* 重ねるとカバーが隠れるので上の行へ */

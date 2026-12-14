@@ -517,6 +517,19 @@ export default function WatchPage() {
     const [knownTags, setKnownTags] = useState([]);
     const [selectedTag, setSelectedTag] = useState('');
     const [screenshots, setScreenshots] = useState([]);
+    // LadyTube: 「その他」のメニュー (ExtVideoMenu。v3.27.0) の品番・ジャンル・タグの設定やスクリーンショットの自動作成のあとは library-updated が来るので、
+    // 詳細情報 (wlext-meta-updated で表示へ) とスクリーンショットを読み直す
+    useEffect(() => {
+        if (!extMetaVideoId) return;
+        const reload = () => {
+            loadMeta(extMetaVideoId).then(meta => window.dispatchEvent(new CustomEvent('wlext-meta-updated', { detail: { id: extMetaVideoId, meta } })), () => { });
+            api.getScreenshots(extMetaVideoId).then(setScreenshots, () => { /* 読み直せなければ、再読み込みで出る */ });
+        };
+        window.addEventListener('library-updated', reload);
+        return () => window.removeEventListener('library-updated', reload);
+    }, [extMetaVideoId]);
+    // LadyTube: 「その他」のメニューで動画を削除したら、前のページへ戻る (履歴が無ければホーム)
+    const leaveDeleted = () => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/', { replace: true }); };
     const playerRef = useRef(null);
     const [showImageList, setShowImageList] = useState(false);
     const [imageList, setImageList] = useState([]);
@@ -1263,7 +1276,7 @@ export default function WatchPage() {
 
                     {/* LadyTube: 丸ボタン。PC は右下に浮かせ、640px 以下は評価の行の下の操作の列 (v3.24.0。位置は womanlive-ext.css の .wlext-actionrow)。
                         本体のタグ編集ボタン (FAB) の代わりに、動画情報を検索 / タグを編集 (グループ対応) / 詳細情報を編集。本体のイメージリストのボタンは列の左端 */}
-                    <ExtWatchFabs videoId={video.id}>
+                    <ExtWatchFabs videoId={video.id} onDeleted={leaveDeleted}>
                         <button onClick={toggleImageList} className={styles.imageListFab + ' wlext-actionbtn'} data-wlext-std="imagelist-fab" title="イメージリスト">
                             <LayoutGrid size={16} />
                             <span className="wlext-fab-label">イメージ</span>

@@ -9,7 +9,7 @@
 //  ・ExtFoldBox: 作品情報とファイル情報の欄。見出しを押すと折りたたむ (閉じた欄は端末に覚える。v3.13.0)
 //  ・ExtSummary: ジャンルの下の作品紹介 (v3.13.0)。最初は2行だけ出し、押すと全文。許可したタグだけを出す (utils/richText.js)。
 //    標準モードでは右欄の中ではなくタイトルの下に出す (WatchPage が className="wlext-summary-std" でもう1つ置き、CSS の body.wlext-std で出し分ける)
-//  ・ExtWatchFabs: 右下の丸ボタン (ブックマーク / 動画情報を検索 / タグを編集 / 詳細情報を編集)。本体のタグ編集ボタンの代わり。
+//  ・ExtWatchFabs: 右下の丸ボタン (ブックマーク / 動画情報を検索 / タグを編集 / 詳細情報を編集 / その他 (v3.27.0))。本体のタグ編集ボタンの代わり。
 //    ブックマークは ExtCardParts.jsx の ExtBookmarkButton (v3.1.15 までは bookmark.js が body に足していた)
 // 詳細情報の読み書きとタグ編集は utils/videoMeta.js、編集ダイアログは ExtMetaEdit.jsx (v3.2.1 までは videometa.js)。
 // 「動画情報を検索」(FANZA の検索と確認画面) は utils/metaSearch.jsx と ExtMetaSearch.jsx (v3.2.1 までは videometa.js)。
@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from './ExtIcon';
 import { ExtBookmarkButton, ExtStarsEdit } from './ExtCardParts';
+import ExtVideoMenu from './ExtVideoMenu';
 import { formatYmd, formatYmAgo, formatAgeYm, searchToken, formatDuration, formatDateTime, formatFileSize, getFolderPath, getFolderName } from '../utils/formatters';
 import { cachedMeta, openTagEditor, saveRating } from '../utils/videoMeta';
 import { openMetaSearch } from '../utils/metaSearch';
@@ -206,7 +207,9 @@ export function ExtMetaBlock({ meta }) {
 }
 
 // 丸ボタン。以前と同じく body の末尾に置く (位置は womanlive-ext.css の .wlext-*-fab)
-export function ExtWatchFabs({ videoId, children }) {
+// 「その他」(v3.27.0) は検索結果の動画の操作メニュー (ExtVideoMenu.jsx) を1本分で開く。ここにあるボタンと重なる項目は出さない (watch)。
+// onDeleted は動画を削除したあと (WatchPage がページを離れる)
+export function ExtWatchFabs({ videoId, onDeleted, children }) {
     const vid = String(videoId);
     const editMeta = () => {
         const meta = cachedMeta(vid);
@@ -229,6 +232,10 @@ export function ExtWatchFabs({ videoId, children }) {
             </button>
             <button className="wlext-tag-fab wlext-actionbtn" title="タグを編集" onClick={() => openTagEditor(vid)}><Icon name="tag" size={22} /><span className="wlext-fab-label">タグ</span></button>
             <button className="wlext-tag-fab wlext-edit-fab wlext-actionbtn" title="詳細情報を編集" onClick={editMeta}><Icon name="pencil" size={22} /><span className="wlext-fab-label">詳細</span></button>
+            <button className="wlext-tag-fab wlext-more-fab wlext-actionbtn" title="その他の操作" aria-haspopup="menu"
+                onClick={(e) => openExtDialog(ExtVideoMenu, { ids: [videoId], anchor: e.currentTarget, watch: true, onDeleted })}>
+                <Icon name="more-vertical" size={22} /><span className="wlext-fab-label">その他</span>
+            </button>
         </div>
     );
 }
