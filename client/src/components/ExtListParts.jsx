@@ -99,7 +99,8 @@ export function ExtNameList({ items, sel }) {
 // 「すべて選択」は表示中を選んだものに足す (絞り込みで隠れた選択は残す。拡張と同じ)。
 // kind / kindLabel は削除の種類 (series / tag ...) と、メニュー・確認に出す名前。メニューと確認は下の ListMenu (v3.2.1 までは拡張の listselect.js)
 // extraItems は削除の上に足すメニューの項目 [{ icon, label, run(selected) }] (シリーズ一覧の「タグを自動で付ける」。v3.17.0)
-export function ExtListFabs({ sel, items, kind, kindLabel, extraItems }) {
+// locked は一括削除から守る値の Set (タグ一覧の画像を設定したタグ。v3.27.0)。選べるが、削除の確認で外す (サーバーの replace.js の protect も同じ判定で止める)
+export function ExtListFabs({ sel, items, kind, kindLabel, extraItems, locked }) {
     return (
         <ExtSelectionFabs selectionMode={sel.mode} selectedIds={sel.selected}
             onToggleMode={() => { closeListMenu(); sel.setMode(!sel.mode); sel.setSelected(new Map()); }}
@@ -107,7 +108,7 @@ export function ExtListFabs({ sel, items, kind, kindLabel, extraItems }) {
             onDeselectAll={() => sel.setSelected(new Map())}
             onMenu={() => {
                 if (extDialogSnapshot()?.Component === ListMenu) closeExtDialog();
-                else if (sel.selected.size) openExtDialog(ListMenu, { kind, kindLabel, extraItems, selected: new Map(sel.selected) });
+                else if (sel.selected.size) openExtDialog(ListMenu, { kind, kindLabel, extraItems, locked, selected: new Map(sel.selected) });
             }} />
     );
 }
@@ -115,7 +116,7 @@ export function ExtListFabs({ sel, items, kind, kindLabel, extraItems }) {
 const closeListMenu = () => { if (extDialogSnapshot()?.Component === ListMenu) closeExtDialog(); };
 
 // 「N件を一括操作」のメニュー (右下)。selected は Map (削除対象の値 -> 表示名)
-function ListMenu({ kind, kindLabel, extraItems, selected, onClose }) {
+function ListMenu({ kind, kindLabel, extraItems, locked, selected, onClose }) {
     return createPortal(
         <>
             <div className="wlext-sel-menu-backdrop" onClick={onClose} />
@@ -126,7 +127,7 @@ function ListMenu({ kind, kindLabel, extraItems, selected, onClose }) {
                         <Icon name={it.icon} size={15} /><span>{it.label}</span>
                     </div>
                 ))}
-                <div className="wlext-sel-menu-item danger" onClick={() => { onClose(); openExtDialog(ListDeleteDialog, { kind, kindLabel, selected }); }} {...pressable()}>
+                <div className="wlext-sel-menu-item danger" onClick={() => { onClose(); openExtDialog(ListDeleteDialog, { kind, kindLabel, locked, selected }); }} {...pressable()}>
                     <Icon name="trash" size={15} /><span>{kindLabel + 'の削除'}</span>
                 </div>
             </div>
@@ -135,25 +136,36 @@ function ListMenu({ kind, kindLabel, extraItems, selected, onClose }) {
     );
 }
 
-// 選んだ値を全動画のメタデータから取り除く。終わったらページを読み直す
-function ListDeleteDialog({ kind, kindLabel: label, selected, onClose }) {
-    const names = [...selected.values()];
+// 選んだ値を全動画のメタデータから取り除く。終わったらページを読み直す。守る値 (locked) は送らず、残すことを書く。全部守る値なら削除のボタンを出さない
+function ListDeleteDialog({ kind, kindLabel: label, locked, selected, onClose }) {
+    const go = [...selected].filter(([k]) => !locked?.has(k));
+    const keep = [...selected].filter(([k]) => locked?.has(k)).map(([, name]) => name);
     const remove = async () => {
         try {
-            const r = await extSend('POST', '/ext/api/metadata/delete', { kind, targets: [...selected.keys()] });
-            toast(r.deleted + '件の' + label + 'を削除しました（動画 ' + r.videos + '件を更新）', 'success');
+            const r = await extSend('POST', '/ext/api/metadata/delete', { kind, targets: go.map(([k]) => k) });
+            const kept = r.kept?.length ? '。画像を設定した ' + r.kept.length + '件は残しました' : '';
+            toast(r.deleted + '件の' + label + 'を削除しました（動画 ' + r.videos + '件を更新）' + kept, 'success');
             onClose();
             // ponytail: 拡張と同じくページごと読み直す。各ページに読み直しの関数を渡すなら、それに替える
             setTimeout(() => location.reload(), 500);
         } catch (e) { toast('削除に失敗: ' + e.message, 'error'); }
     };
     return (
-        <ExtDialog title={label + 'の削除'} onClose={onClose} onSave={remove} saveLabel="削除する" danger>
+        <ExtDialog title={label + 'の削除'} onClose={onClose} onSave={go.length ? remove : undefined} saveLabel="削除する" cancelLabel={go.length ? undefined : '閉じる'} danger>
             <div style={{ fontSize: '0.9rem', lineHeight: '1.7' }}>
-                <div style={{ color: 'var(--status-error,#e51400)', fontWeight: 'bold', marginBottom: '0.4rem' }}>{'選択した ' + names.length + '件の' + label + 'を削除します'}</div>
-                <div className="wlext-sel-del-names">{names.join('、')}</div>
-                <div style={{ marginTop: '0.5rem' }}>{'すべての動画のメタデータから' + label + 'を取り除きます。動画そのものは削除しません。'}</div>
-                <div style={{ marginTop: '0.4rem', fontWeight: 'bold' }}>この操作は元に戻せません。よろしいですか？</div>
+                {go.length > 0 && <>
+                    <div style={{ color: 'var(--status-error,#e51400)', fontWeight: 'bold', marginBottom: '0.4rem' }}>{'選択した ' + go.length + '件の' + label + 'を削除します'}</div>
+                    <div className="wlext-sel-del-names">{go.map(([, name]) => name).join('、')}</div>
+                </>}
+                {keep.length > 0 && <>
+                    <div style={{ fontWeight: 'bold', margin: go.length ? '0.6rem 0 0.4rem' : '0 0 0.4rem' }}>{'画像を設定した ' + keep.length + '件は削除しません'}</div>
+                    <div className="wlext-sel-del-names">{keep.join('、')}</div>
+                    <div style={{ marginTop: '0.4rem', color: 'var(--text-secondary,#888)' }}>削除するには、先にサムネイルの編集の「既定に戻す」で画像を外してください。</div>
+                </>}
+                {go.length > 0 && <>
+                    <div style={{ marginTop: '0.5rem' }}>{'すべての動画のメタデータから' + label + 'を取り除きます。動画そのものは削除しません。'}</div>
+                    <div style={{ marginTop: '0.4rem', fontWeight: 'bold' }}>この操作は元に戻せません。よろしいですか？</div>
+                </>}
             </div>
         </ExtDialog>
     );

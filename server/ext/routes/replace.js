@@ -177,8 +177,17 @@ function deletePerformer(id) {
     return n;
 }
 
+// 一括削除から守る値 (v3.27.0)。種類ごとに (名前の配列) => 守る名前の配列。
+// tag は画像を設定したもの (ext_tag_thumb。大文字小文字は区別しない＝tags.js の hasThumb と同じ)。ほかの種類は使い手が足す
+const protect = exports.protect = {
+    tag: (names) => {
+        const thumbs = new Set(db.prepare('SELECT name FROM ext_tag_thumb').all().map(r => String(r.name).toLowerCase()));
+        return names.filter(n => thumbs.has(n.toLowerCase()));
+    },
+};
+
 // POST /ext/api/metadata/delete  { kind, targets: [...] }
-//   targets は kind=performer のとき出演者id、それ以外は名前
+//   targets は kind=performer のとき出演者id、それ以外は名前。守る値 (protect) は消さずに kept で返す
 exports.remove = (req, res) => {
     try {
         const b = req.body || {};
@@ -190,8 +199,10 @@ exports.remove = (req, res) => {
             ? [...new Set(targets.map(v => parseInt(v, 10)).filter(v => Number.isInteger(v)))]
             : [...new Set(targets.map(v => String(v == null ? '' : v).trim()).filter(Boolean))];
         if (!clean.length) return res.status(400).json({ error: '削除する対象がありません' });
+        const kept = protect[kind] ? protect[kind](clean) : [];
+        const go = clean.filter(t => !kept.includes(t));
 
-        const videos = db.transaction(() => clean.reduce((sum, t) => {
+        const videos = db.transaction(() => go.reduce((sum, t) => {
             if (kind === 'tag') return sum + deleteTag(t);
             if (kind === 'genre') { filemarks.drop('genre', t); return sum + deleteFromListColumn('genres', t); }   // カスタムの表からも外す (v3.22.0)
             if (kind === 'performer') return sum + deletePerformer(t);
@@ -199,7 +210,7 @@ exports.remove = (req, res) => {
             return sum + db.prepare('UPDATE ext_video_meta SET series = NULL, updated_at = CURRENT_TIMESTAMP WHERE series = ?').run(t).changes;
         }, 0))();
 
-        res.json({ success: true, kind, deleted: clean.length, videos });
+        res.json({ success: true, kind, deleted: go.length, videos, kept });
     } catch (e) {
         console.error('[ext metadata delete]', e);
         res.status(500).json({ error: e.message });

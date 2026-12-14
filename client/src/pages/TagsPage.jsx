@@ -245,7 +245,9 @@ export default function TagsPage() {
                     : <div style={muted}>{none}</div>}
             </div>}
             {editTag && <ThumbEditor tag={editTag} onClose={() => setEditing(null)} onChanged={(has) => setThumb(editTag.name, has)} />}
-            <ExtListFabs sel={sel} items={sections.flatMap(s => s.items).map(t => [t.name, t.name])} kind="tag" kindLabel="タグ" />
+            {/* 画像を設定したタグは一括削除しない (v3.27.0。ExtListParts.jsx の locked) */}
+            <ExtListFabs sel={sel} items={sections.flatMap(s => s.items).map(t => [t.name, t.name])} kind="tag" kindLabel="タグ"
+                locked={new Set(list.filter(t => t.hasThumb).map(t => t.name))} />
         </ExtListPage>
     );
 }
