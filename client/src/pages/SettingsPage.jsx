@@ -421,6 +421,20 @@ export default function SettingsPage() {
         }
     };
 
+    // LadyTube: スキャンのあと。差し込み口 window.WLExt.afterScan の関数を順に待ち (自動取得から外す id を返せる)、
+    // 残った増えた動画の動画情報を取得する (v3.11.0。対象はサーバーが ext_fetch_ids で返す。server/ext/index.js)。
+    // 待つあいだにスキャンのボタンが「中止」のままにならないよう、handleScan は待たない
+    const afterScan = async (scanned) => {
+        let ids = scanned?.ext_fetch_ids || [];
+        for (const fn of Object.values(window.WLExt?.afterScan || {})) {
+            try {
+                const skip = await fn(scanned);
+                if (Array.isArray(skip) && skip.length) ids = ids.filter(id => !skip.includes(id));
+            } catch (e) { console.error('[afterScan]', e); }
+        }
+        if (ids.length) openExtDialog(BulkMetaFetchDialog, { ids, auto: true, onDone: () => window.dispatchEvent(new Event('library-updated')) });
+    };
+
     const handleScan = async () => {
         if (scanning) {
             try {
@@ -442,8 +456,7 @@ export default function SettingsPage() {
             startPolling();
             const scanned = await api.scan(repairMode, abortControllerRef.current.signal);
             showToast('スキャンが完了しました', 'success');
-            // LadyTube: 増えた動画の動画情報を取得する (v3.11.0。対象はサーバーが ext_fetch_ids で返す。server/ext/index.js)
-            if (scanned?.ext_fetch_ids?.length) openExtDialog(BulkMetaFetchDialog, { ids: scanned.ext_fetch_ids, auto: true, onDone: () => window.dispatchEvent(new Event('library-updated')) });
+            afterScan(scanned);
         } catch (e) {
             if (e.name === 'AbortError' || e.message === 'Cancelled' || e.status === 499) {
                 showToast('スキャンを中止しました', 'info');
