@@ -8,7 +8,7 @@
 //  入っている品番は上書きしない。
 // =============================================================
 const path = require('path');
-const { stripMarks } = require('./filerule.mjs');
+const { stripMarks, dropTail } = require('./filerule.mjs');
 // db は遅延 require (このファイル単体で規則の自己チェックを走らせられるようにする)
 const db = () => require('../db');
 
@@ -58,8 +58,15 @@ const SITE_FORMATS = 6;   // FORMATS の先頭から、サイト名で始まる�
 
 // marks: ファイル名のカスタムの表 (filemarks.load。v3.22.0)。名前に入ったカスタムの文字 (AARM-004_RM_1 の _RM。前に付く [UC] AARM-004 の [UC] も) を外してから読む。
 // 表に登録された文字だけ外すので、登録のない _XX が付いた名前は今まで通り読まない
+// パート番号の後ろの文字列 (_1_compressed の _compressed) と、パート番号の無い名前の末尾の _compressed は、
+// そのままで読めないときだけ外して読み直す (今まで読めた名前の結果は変えない)
 function parseModelNo(filename, marks) {
     const base = stripMarks(path.parse(String(filename || '')).name, marks).trim();
+    const t = dropTail(base);
+    return readNo(base) || (t !== base ? readNo(t) : null);
+}
+
+function readNo(base) {
     // サイト名で始まる形 (FC2・HEYZO など先頭6つ) は、heyzo-1234 のように上の規則にも合ってしまうので先に見て表記をそろえる
     for (const f of FORMATS.slice(0, SITE_FORMATS)) { const no = f(base); if (no) return no; }
     const m = RE.exec(base.trim());
@@ -195,5 +202,16 @@ if (require.main === module) {
     eqm('FC2-PPV-1234567_RM.mp4', 'FC2-1234567');
     eqm('AARM-004_XX.mp4', null);                    // 表にない _XX は、今まで通り読まない
     assert.strictEqual(parseModelNo('ABC-175_RM_13.mp4'), null, '表が無ければ今まで通り');
+    // パート番号の後ろの文字列と、末尾の _compressed は外して読む
+    eq('ABC-123_1_compressed.mp4', 'ABC-123');
+    eq('ABC-123_compressed.mp4', 'ABC-123');
+    eq('ABC-123_12_x.mp4', 'ABC-123');
+    eq('FC2-PPV-1234567_2_compressed.mp4', 'FC2-1234567');
+    eq('051926_01_compressed.mp4', '051926_01');
+    eq('ABC-123_xyz.mp4', null);                     // パート番号の無い名前は _compressed だけ外す
+    eqm('ABC-123-C_1_compressed.mp4', 'ABC-123');
+    eqm('ABC-123-C_compressed.mp4', 'ABC-123');
+    eqm('ABC-123_XX_compressed.mp4', null);         // 表にない _XX は今まで通り読まない
+    eq('abc_12_FC2-PPV-1234567.mp4', 'FC2-1234567'); // 名前のどこかにある形は、外す前の名前で読む
     console.log('modelno: OK');
 }

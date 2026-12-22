@@ -19,7 +19,8 @@ const Msg = ({ children }) => <div className="wlext-std-msg">{children}</div>;
 // current: 今の動画 / count: まとめた本数 (2 以上で「N本」) / stripPart: 名前の末尾のパート番号 _N を外す / date: 公開日 / note: 右に添える文
 export function ExtVideoRow({ v, current, count, stripPart, date, note, onClick }) {
     let name = displayNameOn() && v.ext_display_name ? v.ext_display_name : String(v.filename || '').replace(/\.[^.\\/]+$/, '');
-    if (stripPart) name = name.replace(/_\d+$/, '');
+    // パート番号の後ろの文字列 (_1_compressed の _compressed) も外す
+    if (stripPart) name = name.replace(/_\d+(?:_(?!\d)\S*)?$/, '');
     return (
         <Link to={'/watch/' + v.id} className={'wlext-vrow' + (current ? ' current' : '')} title={name} onClick={onClick}>
             <div className="wlext-vrow-thumb">

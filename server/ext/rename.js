@@ -94,7 +94,7 @@ function ruleTargets(ids) {
         const f = db.prepare('SELECT id, path, filename, hash FROM files WHERE id = ?').get(id);
         if (!f) return { id, from: '', to: '', status: 'error', error: '動画が見つかりません' };
         const ext = path.extname(f.path);
-        const stem = ruleStem(rule, valuesOf(f.hash, markRows), path.basename(f.path, ext));
+        const stem = ruleStem(rule, valuesOf(f.hash, markRows), path.basename(f.path, ext), markRows);
         if (!stem) return { id, from: f.filename, to: '', status: 'error', error: 'ルールの項目が空なので名前を作れません' };
         try {
             const c = check(id, stem);

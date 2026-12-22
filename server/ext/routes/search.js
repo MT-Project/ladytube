@@ -260,7 +260,7 @@ function respond(req, res, countOnly) {
         // v3.2.1 までは拡張のクライアント (core.js の fetch フック) が外していた
         if (grouped) list.forEach(v => {
             if (!(v.ext_group_count > 1)) return;
-            v.filename = String(v.filename).replace(/_\d+(\.[^.\\/]+)?$/, '$1');
+            v.filename = String(v.filename).replace(/_\d+(?:_(?!\d)[^\s.\\/]*)?(\.[^.\\/]+)?$/, '$1');   // パート番号の後ろの文字列 (_1_compressed) も外す
             if (v.ext_display_name) v.ext_display_name = String(v.ext_display_name).replace(/_\d+$/, '');
         });
         res.json({ videos: list });

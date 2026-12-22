@@ -23,13 +23,19 @@ export function cleanStem(s) {
         .replace(/[. ]+$/, '');
 }
 
-// 末尾のパート番号 (_N)。品番そのものが _N で終わる形 (無修正の日付形 010120_001 など) は品番の一部なので外さない
+// 末尾のパート番号 (_N)。品番そのものが _N で終わる形 (無修正の日付形 010120_001 など) は品番の一部なので外さない。
+// パート番号の後ろの文字列 (ABC-123_1_compressed の _compressed) と、パート番号の無い名前の末尾の _compressed も残す
 export function partSuffix(stem, modelNo) {
-    const m = /_\d+$/.exec(String(stem || ''));
-    if (!m) return '';
+    const s = String(stem || '');
+    const m = /(_\d+)(_(?!\d)\S*)?$/.exec(s);
+    if (!m) return (/_compressed$/i.exec(s) || [''])[0];
     const mn = String(modelNo || '').toLowerCase();
-    return mn && mn.endsWith(m[0].toLowerCase()) ? '' : m[0];
+    return (mn && mn.endsWith(m[1].toLowerCase()) ? '' : m[1]) + (m[2] || '');
 }
+
+// パート番号の後ろの文字列 (ABC-123_1_compressed → ABC-123_1) と、パート番号の無い名前の末尾の _compressed を外す。
+// 品番を読むとき (modelno.js) と、名前を比べるときに使う
+export const dropTail = (stem) => String(stem == null ? '' : stem).replace(/(_\d+)_(?!\d)\S*$/, '$1').replace(/_compressed$/i, '');
 
 // {カスタムN} の N (全角の数字も可)。それ以外の項目は null。
 // {印} は、カスタムを作る前の名前で、カスタム1として読む (保存済みのルールの名前が {印} のまま残っていても、そのまま使えるように)
@@ -43,8 +49,9 @@ export function customNo(k) {
 export const customsIn = (rule) => [...new Set([...String(rule || '').matchAll(/\{([^{}]+)\}/g)].map(m => customNo(m[1])).filter(n => n !== null))].sort((a, b) => a - b);
 
 // rule: ルールの文字列 / v: { model_no, title, performers: [名前], maker, label, series, release_date, marks ({ カスタムの番号: 文字 }。marksOf の戻り) } / stem: 今の名前 (拡張子なし)
+// markRows: カスタムの表 (今の名前の印を、パート番号の後ろの文字列と読み違えないよう外してからパート番号を取る)
 // 戻りは新しい名前 (拡張子なし)。品番もタイトルも空などで何も残らなければ ''
-export function ruleStem(rule, v, stem) {
+export function ruleStem(rule, v, stem, markRows) {
     const val = (k) => {
         switch (k) {
             case '品番': return v.model_no;
@@ -70,7 +77,7 @@ export function ruleStem(rule, v, stem) {
         else toks[i + 1].s = toks[i + 1].s.replace(/^[\s_\-.]+/, '');
     });
     const body = cleanStem(cut(cleanStem(toks.map(t => t.s).join('')), STEM_MAX));
-    return body ? body + partSuffix(stem, v.model_no) : '';
+    return body ? body + partSuffix(stripMarks(stem, markRows), v.model_no) : '';
 }
 
 // ---- カスタム (v3.22.0。画面の名前。内部の名前 (marks・filemarks・ext_rename_marks) は最初の「印」のまま) ----

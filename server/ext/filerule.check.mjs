@@ -1,6 +1,6 @@
 // filerule.mjs の自己チェック: node server/ext/filerule.check.mjs (v3.22.0)。
 // 画面にも入る filerule.mjs の中には置かない (最初に読む JS が増えるため)。
-import { cleanMarks, markError, rowError, marksOf, matchMarks, stripMarks, ruleStem, customNo, customsIn } from './filerule.mjs';
+import { cleanMarks, markError, rowError, marksOf, matchMarks, stripMarks, ruleStem, customNo, customsIn, partSuffix, dropTail } from './filerule.mjs';
 
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' ' + JSON.stringify(a) + ' !== ' + JSON.stringify(b)); };
 // 番号 (カスタムN) ごとの表。1: _RM と _UC / 2: _C
@@ -79,4 +79,20 @@ eq(stripMarks('ABC-123', rows), 'ABC-123');
 eq(stripMarks('ABC-123_RMX', rows), 'ABC-123_RMX');
 // 長さが変わらない折りたたみ (位置がずれない)
 eq(stripMarks('İ_RM', cleanMarks([{ kind: 'genre', value: 'x', mark: '_RM' }])), 'İ');
+// パート番号の後ろの文字列と、末尾の _compressed (名前を変えても残す。品番を読むときと比べるときは外す)
+eq(ruleStem('{品番} {タイトル}', v, 'AARM-004_1_compressed'), 'AARM-004 タイトル_1_compressed');
+eq(ruleStem('{品番} {タイトル}', v, 'AARM-004_compressed'), 'AARM-004 タイトル_compressed');
+eq(partSuffix('051926_01_compressed', '051926_01'), '_compressed', '品番の一部の _01 は外し、後ろは残す');
+eq(partSuffix('ABC-123_RM_2', 'ABC-123'), '_2');
+eq(partSuffix('ABC-123_1_2', 'ABC-123'), '_2', '数字が続く形は今まで通り最後の _N');
+eq(partSuffix('ABC-123_xyz', 'ABC-123'), '');
+eq(ruleStem('{品番}{カスタム1}', { ...v, model_no: '051926_01' }, '051926_01_RM', rows), '051926_01_RM', '今の名前の印をパート番号の後ろの文字列と読み違えない');
+eq(ruleStem('{品番}{カスタム1}', { ...v, model_no: '051926_01' }, '051926_01_RM_2', rows), '051926_01_RM_2');
+eq(ruleStem('{品番}{カスタム1}', v, 'AARM-004_1_RM', rows), 'AARM-004_RM_1');
+eq(ruleStem('{品番}{カスタム1}', v, 'AARM-004_RM_1_compressed', rows), 'AARM-004_RM_1_compressed');
+eq(dropTail('ABC-123_1_compressed'), 'ABC-123_1');
+eq(dropTail('ABC-123_COMPRESSED'), 'ABC-123');
+eq(dropTail('ABC-123_1_2'), 'ABC-123_1_2');
+eq(dropTail('ABC-123_1 タイトル_x'), 'ABC-123_1 タイトル_x', '空白をまたがない');
+eq(dropTail('ABC-123_xyz'), 'ABC-123_xyz');
 console.log('filerule: ok');

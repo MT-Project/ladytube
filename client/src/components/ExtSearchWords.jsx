@@ -79,9 +79,9 @@ export function ExtFileWords({ filename }) {
     const dot = name.lastIndexOf('.');
     const stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
     if (!/\s/.test(stem.trim())) return name;
-    // 空白も残して元の名前のとおりに並べる (奇数番目が空白)。最後の語の末尾のパート番号 (_2 など) は語にしない
+    // 空白も残して元の名前のとおりに並べる (奇数番目が空白)。最後の語の末尾のパート番号 (_2 や _2_compressed など) は語にしない
     const parts = stem.split(/(\s+)/);
-    const last = parts.length - 1, m = /^(.*?)(_\d+)$/.exec(parts[last]);
+    const last = parts.length - 1, m = /^(.*?)(_\d+(?:_(?!\d)\S*)?)$/.exec(parts[last]);
     return <>{parts.map((w, i) => (i % 2 || !w ? w
         : i === last && m ? <span key={i}><FileWord word={m[1]} on={on} />{m[2]}</span>
             : <FileWord key={i} word={w} on={on} />))}{ext}</>;

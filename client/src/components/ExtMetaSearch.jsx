@@ -104,7 +104,7 @@ export function MetaPreviewDialog({ vid, item, onClose }) {
             model_no: meta.model_no, title: take('title', meta.display_name), release_date: take('date', meta.release_date),
             performers: take('actresses', (meta.performers || []).map(p => p.name)), maker: take('maker', meta.maker),
             label: take('label', meta.label), series: take('series', meta.series), marks,
-        }, stem);
+        }, stem, cfg.rename_marks);
         if (st && st !== stem) newName = st + ext;
     }
     const renameChecked = renameOn ?? !!cfg?.rename_on_fetch;
