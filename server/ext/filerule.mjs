@@ -30,7 +30,11 @@ export function partSuffix(stem, modelNo) {
     const m = /(_\d+)(_(?!\d)\S*)?$/.exec(s);
     if (!m) return (/_compressed$/i.exec(s) || [''])[0];
     const mn = String(modelNo || '').toLowerCase();
-    return (mn && mn.endsWith(m[1].toLowerCase()) ? '' : m[1]) + (m[2] || '');
+    if (!mn || !mn.endsWith(m[1].toLowerCase())) return m[0];
+    // _N が品番の一部のとき、その後ろの文字列はタイトルなどかもしれないので、末尾の _compressed とその前の _N だけを残す
+    const c = (/_compressed$/i.exec(s) || [''])[0];
+    const p = (/_\d+$/.exec(s.slice(0, s.length - c.length)) || [''])[0];
+    return (mn.endsWith(p.toLowerCase()) ? '' : p) + c;
 }
 
 // パート番号の後ろの文字列 (ABC-123_1_compressed → ABC-123_1) と、パート番号の無い名前の末尾の _compressed を外す。
@@ -77,7 +81,11 @@ export function ruleStem(rule, v, stem, markRows) {
         else toks[i + 1].s = toks[i + 1].s.replace(/^[\s_\-.]+/, '');
     });
     const body = cleanStem(cut(cleanStem(toks.map(t => t.s).join('')), STEM_MAX));
-    return body ? body + partSuffix(stripMarks(stem, markRows), v.model_no) : '';
+    if (!body) return '';
+    // 今の名前が新しい名前で始まるときは、残りだけを見る (タイトルの中の _3_x をパート番号と読み違えて、変えるたびに名前が伸びないように)
+    const plain = stripMarks(stem, markRows);
+    const rest = [plain, String(stem || '')].filter(s => s.startsWith(body)).map(s => s.slice(body.length)).find(r => !r || r[0] === '_');
+    return body + partSuffix(rest ?? plain, v.model_no);
 }
 
 // ---- カスタム (v3.22.0。画面の名前。内部の名前 (marks・filemarks・ext_rename_marks) は最初の「印」のまま) ----

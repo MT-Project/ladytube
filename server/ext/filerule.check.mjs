@@ -90,6 +90,14 @@ eq(ruleStem('{品番}{カスタム1}', { ...v, model_no: '051926_01' }, '051926_
 eq(ruleStem('{品番}{カスタム1}', { ...v, model_no: '051926_01' }, '051926_01_RM_2', rows), '051926_01_RM_2');
 eq(ruleStem('{品番}{カスタム1}', v, 'AARM-004_1_RM', rows), 'AARM-004_RM_1');
 eq(ruleStem('{品番}{カスタム1}', v, 'AARM-004_RM_1_compressed', rows), 'AARM-004_RM_1_compressed');
+// もう一度ルールで変えても名前が伸びない
+for (const model_no of ['051926_01', 'ABC-123']) for (const title of ['タイトル', 'A_3_B']) for (const tail of ['', '_2', '_12', '_compressed', '_2_compressed']) {
+    const w = { ...v, model_no, title }, s = model_no + '_' + title + tail;
+    eq(ruleStem('{品番}_{タイトル}', w, s, rows), s, '伸びない');
+    eq(ruleStem('{品番}_{タイトル}{カスタム1}', w, model_no + '_' + title + '_RM' + tail, rows), model_no + '_' + title + '_RM' + tail, '伸びない (カスタム)');
+}
+eq(ruleStem('{品番}_{タイトル}', { ...v, model_no: '051926_01', title: '新' }, '051926_01_旧_2_compressed', rows), '051926_01_新_2_compressed');
+eq(ruleStem('{品番}_{タイトル}', { ...v, model_no: '051926_01', title: '新' }, '051926_01_旧', rows), '051926_01_新');
 eq(dropTail('ABC-123_1_compressed'), 'ABC-123_1');
 eq(dropTail('ABC-123_COMPRESSED'), 'ABC-123');
 eq(dropTail('ABC-123_1_2'), 'ABC-123_1_2');
