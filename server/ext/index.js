@@ -31,6 +31,7 @@ const makers = require('./routes/makers');
 const file = require('./routes/file');
 const saved = require('./routes/saved');
 const seriestags = require('./routes/seriestags');
+const works = require('./routes/works');
 const createInject = require('./inject');
 const libraryRoutes = require('./routes/library');
 const library = require('./library');
@@ -214,6 +215,10 @@ module.exports = function setupExt(app) {
     // -- 動画の拡張メタデータ
     app.get('/ext/api/video/:id/meta', meta.getMeta);
     app.put('/ext/api/video/:id/meta', meta.putMeta);
+    // -- 親作品にまとめる (works.js)。plan は確認だけ (書かない)
+    app.post('/ext/api/works/plan', works.plan);
+    app.post('/ext/api/works/apply', works.apply);
+    app.post('/ext/api/works/undo', works.undo);
 
     // -- 拡張検索
     app.get('/ext/api/search/facets', search.facets);

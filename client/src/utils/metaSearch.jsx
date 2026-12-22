@@ -8,7 +8,7 @@
 import { extGet } from '../services/extApi';
 import { openExtDialog } from './extDialog';
 import { toast } from './toast';
-import { cachedMeta } from './videoMeta';
+import { cachedMeta, searchNo } from './videoMeta';
 
 const dialogs = () => import('../components/ExtMetaSearch');
 const WL = window.WLExt || (window.WLExt = {});
@@ -17,7 +17,7 @@ WL.dmmSearch = (vid) => extGet('/ext/api/dmm/search?id=' + encodeURIComponent(vi
 
 async function runDmmSearch(vid) {
     const meta = cachedMeta(vid);
-    if (meta && !meta.model_no) { toast('品番が設定されていません。先に品番を登録してください。', 'error'); return; }
+    if (meta && !searchNo(meta)) { toast('品番が設定されていません。先に品番を登録してください。', 'error'); return; }
     toast('FANZAで検索中...');
     let data;
     try { data = await WL.dmmSearch(vid); }

@@ -196,8 +196,9 @@ exports.search = async (req, res) => {
         const fileRow = db.prepare('SELECT hash FROM files WHERE id = ?').get(idForMeta);
         if (!fileRow) return res.status(404).json({ error: '動画が見つかりません' });
 
-        const meta = db.prepare('SELECT model_no FROM ext_video_meta WHERE hash = ?').get(fileRow.hash);
-        const pn = meta && meta.model_no ? meta.model_no.trim() : '';
+        const meta = db.prepare('SELECT model_no, child_no FROM ext_video_meta WHERE hash = ?').get(fileRow.hash);
+        // 親作品にまとめた動画は、子の品番で探す (題名やカバーは子のものを使う。works.js)
+        const pn = String((meta && (meta.child_no || meta.model_no)) || '').trim();
         if (!pn) return res.status(400).json({ error: '品番が設定されていません。先に品番を登録してください。' });
 
         const { result, method } = await findItemsCached(apiId, affId, pn);

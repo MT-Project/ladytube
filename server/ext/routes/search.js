@@ -96,7 +96,7 @@ const partialOf = (a) => `(${a}.last_pos >= 60 AND ${a}.duration > 0 AND ${a}.la
 const NEXT_PART_SQL = `f.id IN (
     SELECT id FROM (
         SELECT f2.id AS id, IFNULL(m2.play_count,0) AS pc,
-               LAG(IFNULL(m2.play_count,0) > 0 AND NOT IFNULL(${partialOf('m2')}, 0)) OVER (PARTITION BY UPPER(e2.model_no) ORDER BY ext_namekey(f2.filename), f2.id) AS prev_done
+               LAG(IFNULL(m2.play_count,0) > 0 AND NOT IFNULL(${partialOf('m2')}, 0)) OVER (PARTITION BY UPPER(e2.model_no) ORDER BY ext_partno(f2.filename, e2.model_no, e2.child_no, e2.part_no), ext_namekey(f2.filename), f2.id) AS prev_done
         FROM files f2 JOIN metadata m2 ON f2.hash = m2.hash JOIN ext_video_meta e2 ON e2.hash = f2.hash
         WHERE IFNULL(e2.model_no,'') <> ''
     ) WHERE pc = 0 AND prev_done = 1)`;
@@ -117,7 +117,7 @@ function buildConditions(tokens) {
             case 'maker': where.push('e.maker = ? COLLATE NOCASE'); params.push(value); break;
             case 'series': where.push('e.series = ? COLLATE NOCASE'); params.push(value); break;
             case 'label': where.push('e.label = ? COLLATE NOCASE'); params.push(value); break;
-            case 'model': where.push('e.model_no = ? COLLATE NOCASE'); params.push(value); break;
+            case 'model': where.push('(e.model_no = ? COLLATE NOCASE OR e.child_no = ? COLLATE NOCASE)'); params.push(value, value); break;   // 親作品にまとめた動画は、親と子のどちらの品番でも
             case 'director':
                 where.push("('\n' || IFNULL(e.directors,'') || '\n') LIKE ? COLLATE NOCASE");
                 params.push(`%\n${value}\n%`); break;
@@ -198,6 +198,9 @@ function buildConditions(tokens) {
 // 「品番でまとめる」のまとめ単位。品番が空の動画は1本ずつ (id で別々にする)。
 const GROUP_KEY = "CASE WHEN IFNULL(e.model_no,'') = '' THEN 'i' || f.id ELSE 'm' || UPPER(e.model_no) END";
 
+// 同じ品番の中の順番 (親作品にまとめた動画は入力した番号。無ければファイル名の _N)。このあとにファイル名の自然順
+const PART_NO = 'ext_partno(f.filename, e.model_no, e.child_no, e.part_no)';
+
 const BASE = `
     FROM files f
     JOIN metadata m ON f.hash = m.hash
@@ -211,12 +214,12 @@ function groupedVideos(whereSql, params, orderBy, extraParams, limit, offset) {
     // ORDER BY の乱数シード(extraParams)は hits の SELECT 句にあるので WHERE の値より前に渡す
     return db.prepare(`
         WITH hits AS (
-            SELECT f.id AS id, ${GROUP_KEY} AS gk, ext_namekey(f.filename) AS nk,
+            SELECT f.id AS id, ${GROUP_KEY} AS gk, ${PART_NO} AS pn, ext_namekey(f.filename) AS nk,
                    ROW_NUMBER() OVER (ORDER BY ${orderBy}, f.id) AS ord
             ${BASE}${whereSql}
         ), g AS (
             SELECT id, gk, MIN(ord) OVER w AS gord, COUNT(*) OVER w AS gcount,
-                   ROW_NUMBER() OVER (PARTITION BY gk ORDER BY nk, id) AS rn
+                   ROW_NUMBER() OVER (PARTITION BY gk ORDER BY pn, nk, id) AS rn
             FROM hits WINDOW w AS (PARTITION BY gk)
         )
         SELECT ${VIDEO_FIELDS}, g.gcount AS ext_group_count,
@@ -463,18 +466,18 @@ exports.siblings = (req, res) => {
         const parts = modelNo ? db.prepare(`
             SELECT ${BRIEF_FIELDS} ${BASE}
             WHERE e.model_no = ? COLLATE NOCASE
-            ORDER BY ext_namekey(f.filename), f.id
+            ORDER BY ${PART_NO}, ext_namekey(f.filename), f.id
         `).all(modelNo) : [];
 
         const works = series ? db.prepare(`
             WITH s AS (
-                SELECT f.id AS id, ${GROUP_KEY} AS gk, ext_namekey(f.filename) AS nk,
+                SELECT f.id AS id, ${GROUP_KEY} AS gk, ${PART_NO} AS pn, ext_namekey(f.filename) AS nk,
                        NULLIF(e.release_date, '') AS rd
                 ${BASE}
                 WHERE e.series = ? COLLATE NOCASE
             ), g AS (
                 SELECT id, COUNT(*) OVER w AS gcount, MIN(rd) OVER w AS grd,
-                       ROW_NUMBER() OVER (PARTITION BY gk ORDER BY nk, id) AS rn
+                       ROW_NUMBER() OVER (PARTITION BY gk ORDER BY pn, nk, id) AS rn
                 FROM s WINDOW w AS (PARTITION BY gk)
             )
             SELECT ${BRIEF_FIELDS}, g.gcount AS group_count

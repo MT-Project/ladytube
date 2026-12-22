@@ -5,6 +5,8 @@
 // 不要になった場合はこれらのテーブルを DROP すれば元に戻ります。
 // =============================================================
 const db = require('../db');
+const path = require('path');
+const { partNo } = require('./filerule.mjs');
 const { nameKey } = require('./namekey.mjs');   // 本体の画面 (client/src/utils/namekey.js) と同じもの
 const library = require('./library');
 
@@ -16,6 +18,8 @@ function initSchema() {
     // 名前ソート用のカスタム関数 (クライアント各一覧と同じ並び順にする)
     // ORDER BY ext_namekey(列) で「かな種別を無視・数字は桁順・頭記号は無視」のソートになる。
     db.function('ext_namekey', { deterministic: true }, (v) => nameKey(v));
+    // 同じ品番の中で何番目か (filerule.mjs の partNo)。パートの並びは ext_partno(ファイル名, 品番, 子の品番, 番号), ext_namekey(ファイル名), id
+    db.function('ext_partno', { deterministic: true }, (filename, modelNo, childNo, part) => partNo(path.parse(String(filename || '')).name, modelNo, childNo, part));
 
     // 追加ライブラリの main に出演者表が残っていたら、共通の出演者へまとめてから作る
     library.beforeSchema(db);
@@ -36,6 +40,9 @@ function initSchema() {
             performers   TEXT,                -- 出演者     (改行区切りの performer id)
             summary      TEXT,                -- 作品紹介 (v3.13.0。改行や一部のタグを含む。表示は ExtWatchMeta.jsx が許可したタグだけにする)
             url          TEXT,                -- 作品のページの URL (v3.15.0。1つだけ。http/https。動画ページのタイトルの後ろにリンク)
+            child_no     TEXT,                -- 子の品番 (親作品にまとめた動画だけ。model_no は親の品番。routes/works.js)
+            part_no      INTEGER,             -- 親での何番目か (空ならファイル名の _N)
+            child_prev   TEXT,                -- まとめる前の値 (JSON。元に戻すとき用)
             updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -145,6 +152,10 @@ function initSchema() {
     addCol('', 'ext_video_meta', 'summary TEXT');
     addCol(S, 'ext_performers', 'urls TEXT');
     addCol('', 'ext_video_meta', 'url TEXT');   // v3.15.0: 作品のページの URL
+    // 親作品にまとめた動画 (routes/works.js): 子の品番・親での何番目か・まとめる前の値
+    addCol('', 'ext_video_meta', 'child_no TEXT');
+    addCol('', 'ext_video_meta', 'part_no INTEGER');
+    addCol('', 'ext_video_meta', 'child_prev TEXT');
     addCol(S, 'ext_performers', 'fav INTEGER DEFAULT 0');   // v3.26.0: 出演者のお気に入り (0/1。全ライブラリ共通)
 
     initialized = true;

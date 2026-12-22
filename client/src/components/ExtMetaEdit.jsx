@@ -93,11 +93,12 @@ function useMetaForm(m) {
 export function ExtMetaEditDialog({ vid, meta, onDone, onClose }) {
     const { fields, read, displayName } = useMetaForm({ ...metaToPayload(meta), performersFull: meta.performers });
     const summary = useRef(null);   // 作品紹介 (v3.13.0。一括の編集には無い)
+    const childNo = useRef(null), partNo = useRef(null);   // 親作品にまとめた動画の、子の品番と親での何番目か (ExtWorkGroup.jsx)
     const url = useRef(null);       // 作品のページの URL (v3.15.0。1つだけ。一括の編集にもある)
     const save = async () => {
         const u = url.current.value.trim();
         if (u && !normalizeUrl(u)) { toast('URL は http か https で始まるものだけです', 'error'); return; }
-        try { await saveMeta(vid, { ...read(), display_name: displayName(), summary: summary.current.value, url: normalizeUrl(u) }); toast('保存しました', 'success'); onClose(); onDone?.(); }
+        try { await saveMeta(vid, { ...read(), display_name: displayName(), summary: summary.current.value, url: normalizeUrl(u), child_no: childNo.current.value.trim(), part_no: partNo.current.value }); toast('保存しました', 'success'); onClose(); onDone?.(); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     return (
@@ -108,6 +109,10 @@ export function ExtMetaEditDialog({ vid, meta, onDone, onClose }) {
                 <Field label="出演者">{fields.performers}</Field>
                 <Field label="ジャンル">{fields.genres}</Field>
                 {fields.rest}
+                <div className="wlext-row2">
+                    <Field label="子の品番 (親作品にまとめた動画だけ。上の品番は親)"><input ref={childNo} className="wlext-input" defaultValue={meta.child_no || ''} /></Field>
+                    <Field label="親での何番目か (空ならファイル名の _数字)"><input ref={partNo} className="wlext-input" type="number" min="1" max="9999" defaultValue={meta.part_no || ''} /></Field>
+                </div>
                 <Field label="URL (作品のページ。動画ページのタイトルの後ろにリンクが出ます)">
                     <input ref={url} className="wlext-input" type="url" placeholder="https://" defaultValue={meta.url || ''} />
                 </Field>

@@ -41,6 +41,26 @@ export function partSuffix(stem, modelNo) {
 // 品番を読むとき (modelno.js) と、名前を比べるときに使う
 export const dropTail = (stem) => String(stem == null ? '' : stem).replace(/(_\d+)_(?!\d)\S*$/, '$1').replace(/_compressed$/i, '');
 
+// ---- 親作品にまとめた動画 (server/ext/routes/works.js)。modelNo = 親の品番 / childNo = 子の品番 ----
+// ファイル名の頭が no か (品番の後ろに英数字が続くものは別の品番)
+const startsNo = (stem, no) => {
+    const s = String(stem || '').trim().toLowerCase(), n = String(no || '').trim().toLowerCase();
+    return !!n && s.startsWith(n) && !/^[a-z0-9]/.test(s.slice(n.length));
+};
+// ファイル名に使う品番。子の名前のファイルは子の品番、親の品番_N の名前のファイルは親の品番 (今の名前の形を変えない)。どちらでもなければ子の品番
+export function nameNo(stem, modelNo, childNo) {
+    if (!childNo) return modelNo;
+    return !startsNo(stem, childNo) && startsNo(stem, modelNo) ? modelNo : childNo;
+}
+// 親での何番目か (並べる順)。入力した番号 → ファイル名の _N → 番号の無い子は最後 (PART_LAST)、ほかは 0 (先頭)
+export const PART_LAST = 99999;
+export function partNo(stem, modelNo, childNo, part) {
+    if (part > 0) return Number(part);
+    if (childNo && nameNo(stem, modelNo, childNo) === childNo) return PART_LAST;
+    const m = /^_(\d+)/.exec(partSuffix(stem, modelNo));
+    return m ? parseInt(m[1], 10) : 0;
+}
+
 // {カスタムN} の N (全角の数字も可)。それ以外の項目は null。
 // {印} は、カスタムを作る前の名前で、カスタム1として読む (保存済みのルールの名前が {印} のまま残っていても、そのまま使えるように)
 export function customNo(k) {

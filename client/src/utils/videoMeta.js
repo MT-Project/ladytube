@@ -31,6 +31,9 @@ export async function saveMeta(vid, payload) {
     return fresh;
 }
 
+// 動画情報を探す品番 (親作品にまとめた動画は子の品番。サーバーの dmm.js の search と同じ)
+export const searchNo = (meta) => meta.child_no || meta.model_no || '';
+
 // 保存する形 (出演者は id の並び)
 export function metaToPayload(meta) {
     return {

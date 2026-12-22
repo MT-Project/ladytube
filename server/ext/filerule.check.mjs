@@ -1,6 +1,6 @@
 // filerule.mjs の自己チェック: node server/ext/filerule.check.mjs (v3.22.0)。
 // 画面にも入る filerule.mjs の中には置かない (最初に読む JS が増えるため)。
-import { cleanMarks, markError, rowError, marksOf, matchMarks, stripMarks, ruleStem, customNo, customsIn, partSuffix, dropTail } from './filerule.mjs';
+import { cleanMarks, markError, rowError, marksOf, matchMarks, stripMarks, ruleStem, nameNo, partNo, PART_LAST, customNo, customsIn, partSuffix, dropTail } from './filerule.mjs';
 
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' ' + JSON.stringify(a) + ' !== ' + JSON.stringify(b)); };
 // 番号 (カスタムN) ごとの表。1: _RM と _UC / 2: _C
@@ -103,4 +103,19 @@ eq(dropTail('ABC-123_COMPRESSED'), 'ABC-123');
 eq(dropTail('ABC-123_1_2'), 'ABC-123_1_2');
 eq(dropTail('ABC-123_1 タイトル_x'), 'ABC-123_1 タイトル_x', '空白をまたがない');
 eq(dropTail('ABC-123_xyz'), 'ABC-123_xyz');
+// 親作品にまとめた動画: ファイル名に使う品番と、並べる順
+eq(nameNo('TOTTE-013', 'SVDVD-840', 'TOTTE-013'), 'TOTTE-013');
+eq(nameNo('SVSHA-027_1', 'SVSHA-027', 'ZOZO-185'), 'SVSHA-027', '親の品番_N の名前は親の品番のまま');
+eq(nameNo('DANDYA-042C', 'DANDYA-042', 'DANDYA-042C'), 'DANDYA-042C', '親の品番で始まる子の品番');
+eq(nameNo('NHDTB-301-C', 'NHDTB-301', 'NHDTB-301-C'), 'NHDTB-301-C');
+eq(nameNo('題名だけ', 'SVDVD-840', 'TOTTE-013'), 'TOTTE-013');
+eq(nameNo('ABC-123_1', 'ABC-123', ''), 'ABC-123');
+eq(partNo('ABC-123_12', 'ABC-123'), 12);
+eq(partNo('ABC-123_1_compressed', 'ABC-123'), 1);
+eq(partNo('ABC-123', 'ABC-123'), 0);
+eq(partNo('051926_01', '051926_01'), 0, '_01 は品番の一部');
+eq(partNo('TOTTE-013', 'SVDVD-840', 'TOTTE-013'), PART_LAST, '番号の無い子は最後');
+eq(partNo('TOTTE-013', 'SVDVD-840', 'TOTTE-013', 2), 2);
+eq(partNo('SVSHA-027_2', 'SVSHA-027', 'ZOZO-215'), 2);
+eq(ruleStem('{品番}{カスタム1}', { ...v, model_no: nameNo('TOTTE-013', 'SVDVD-840', 'TOTTE-013'), marks: {} }, 'TOTTE-013', rows), 'TOTTE-013');
 console.log('filerule: ok');

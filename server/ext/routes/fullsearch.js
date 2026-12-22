@@ -1,7 +1,7 @@
 // =============================================================
 // キーワード検索の条件 (search.js が使う部品)
 // 本家 ver.260914 の videoService.buildSearchQuery と同じ検索仕様
-// (! - ~ > < OR と引用符) で、照合対象に ext_video_meta.display_name (表示動画名) を足したもの。
+// (! - ~ > < OR と引用符) で、照合対象に ext_video_meta の display_name (表示動画名)・model_no (品番)・child_no (子の品番) を足したもの。
 // 本体の buildSearchQuery は LadyTube では削除し、検索は search.js に一本化した。
 // 本家が検索仕様を変えたら、ここへ移す (ladytube-upstream の 4.)。
 // =============================================================
@@ -111,11 +111,11 @@ function keywordWhere(q) {
                 return `normalize(IFNULL(m.tags, '')) ${isNot ? 'NOT LIKE' : 'LIKE'} normalize(?)`;
             } else {
                 if (isNot) {
-                    params.push(like, like, like, like);
-                    return `(normalize(IFNULL(f.path, '')) NOT LIKE normalize(?) AND normalize(IFNULL(m.display_name, '')) NOT LIKE normalize(?) AND normalize(IFNULL(m.tags, '')) NOT LIKE normalize(?) AND normalize(IFNULL(e.display_name, '')) NOT LIKE normalize(?))`;
+                    params.push(like, like, like, like, like, like);
+                    return `(normalize(IFNULL(f.path, '')) NOT LIKE normalize(?) AND normalize(IFNULL(m.display_name, '')) NOT LIKE normalize(?) AND normalize(IFNULL(m.tags, '')) NOT LIKE normalize(?) AND normalize(IFNULL(e.display_name, '')) NOT LIKE normalize(?) AND normalize(IFNULL(e.model_no, '')) NOT LIKE normalize(?) AND normalize(IFNULL(e.child_no, '')) NOT LIKE normalize(?))`;
                 } else {
-                    params.push(like, like, like, like);
-                    return `(normalize(IFNULL(f.path, '')) LIKE normalize(?) OR normalize(IFNULL(m.display_name, '')) LIKE normalize(?) OR normalize(IFNULL(m.tags, '')) LIKE normalize(?) OR normalize(IFNULL(e.display_name, '')) LIKE normalize(?))`;
+                    params.push(like, like, like, like, like, like);
+                    return `(normalize(IFNULL(f.path, '')) LIKE normalize(?) OR normalize(IFNULL(m.display_name, '')) LIKE normalize(?) OR normalize(IFNULL(m.tags, '')) LIKE normalize(?) OR normalize(IFNULL(e.display_name, '')) LIKE normalize(?) OR normalize(IFNULL(e.model_no, '')) LIKE normalize(?) OR normalize(IFNULL(e.child_no, '')) LIKE normalize(?))`;
                 }
             }
         } else {
@@ -124,11 +124,11 @@ function keywordWhere(q) {
                 return `IFNULL(m.tags, '') ${isNot ? 'NOT LIKE' : 'LIKE'} ?`;
             } else {
                 if (isNot) {
-                    params.push(like, like, like, like);
-                    return `(IFNULL(f.path, '') NOT LIKE ? AND IFNULL(m.display_name, '') NOT LIKE ? AND IFNULL(m.tags, '') NOT LIKE ? AND IFNULL(e.display_name, '') NOT LIKE ?)`;
+                    params.push(like, like, like, like, like, like);
+                    return `(IFNULL(f.path, '') NOT LIKE ? AND IFNULL(m.display_name, '') NOT LIKE ? AND IFNULL(m.tags, '') NOT LIKE ? AND IFNULL(e.display_name, '') NOT LIKE ? AND IFNULL(e.model_no, '') NOT LIKE ? AND IFNULL(e.child_no, '') NOT LIKE ?)`;
                 } else {
-                    params.push(like, like, like, like);
-                    return `(IFNULL(f.path, '') LIKE ? OR IFNULL(m.display_name, '') LIKE ? OR IFNULL(m.tags, '') LIKE ? OR IFNULL(e.display_name, '') LIKE ?)`;
+                    params.push(like, like, like, like, like, like);
+                    return `(IFNULL(f.path, '') LIKE ? OR IFNULL(m.display_name, '') LIKE ? OR IFNULL(m.tags, '') LIKE ? OR IFNULL(e.display_name, '') LIKE ? OR IFNULL(e.model_no, '') LIKE ? OR IFNULL(e.child_no, '') LIKE ?)`;
                 }
             }
         }

@@ -28,7 +28,7 @@ const HELP = <>
     <HelpRow code="-犬" desc="除外（その語を含まない）" />
     <HelpRow code="!犬" desc="指定したタグを含む動画" />
     <HelpRow code="~ (先頭)" desc="正規化検索（全角/半角・ひらがな/カタカナを区別しない）" />
-    <div className="wlext-help-note">照合対象: ファイルパス・タグ・表示動画名</div>
+    <div className="wlext-help-note">照合対象: ファイルパス・タグ・表示動画名・品番</div>
     <h4>日付・再生時間</h4>
     <HelpRow code=">2024/01/01" desc="指定した日以降に登録した動画" />
     <HelpRow code="<2024/12/31" desc="指定した日以前に登録した動画" />
@@ -37,7 +37,7 @@ const HELP = <>
     <h4>項目を指定した検索</h4>
     <div className="wlext-help-note">動画ページや各一覧のリンク・ボタンから自動入力されます（手入力も可）。</div>
     <HelpRow code={'@maker:"名前"'} desc="メーカー名で検索（series / label / genre / director も同様）" />
-    <HelpRow code={'@model:"品番"'} desc="品番で検索" />
+    <HelpRow code={'@model:"品番"'} desc="品番で検索（親作品にまとめた動画は、親と子のどちらの品番でも見つかる）" />
     <HelpRow code={'@tag:"名前"'} desc="タグで検索" />
     <HelpRow code="@performer:ID" desc="出演者で検索" />
     <HelpRow code="@rating:4" desc="評価で検索（@rating:>=4 など演算子も可）" />

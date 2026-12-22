@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { db, getSetting, splitList, IMG_EXTS } = require('./db');
-const { ruleStem, marksOf, DEFAULT_RULE } = require('./filerule.mjs');
+const { ruleStem, marksOf, nameNo, DEFAULT_RULE } = require('./filerule.mjs');
 const filemarks = require('./filemarks');
 
 const SUB_EXTS = ['.ass', '.vtt', '.srt'];   // 本体 videoService.js の getSubtitle と同じ
@@ -73,12 +73,12 @@ function renameVideo(id, stem) {
 }
 
 // ルールに入れる値 (詳細情報から)。markRows: ファイル名のカスタムの表 (filemarks.load。無ければカスタムは空)
-function valuesOf(hash, markRows) {
+function valuesOf(hash, markRows, stem) {
     const r = db.prepare('SELECT * FROM ext_video_meta WHERE hash = ?').get(hash) || {};
     const name = db.prepare('SELECT name FROM ext_performers WHERE id = ?');
-    const g = markRows.length ? filemarks.groupValues(hash, r.model_no) : null;   // カスタムは同じ品番のパートすべてで決める (パートの名前をそろえる)
+    const g = markRows.length ? filemarks.groupValues(hash, r.model_no, r.child_no, stem) : null;   // カスタムは同じ品番のパートすべてで決める (パートの名前をそろえる)
     return {
-        model_no: r.model_no || '', title: r.display_name || '', maker: r.maker || '', label: r.label || '',
+        model_no: nameNo(stem, r.model_no, r.child_no) || '', title: r.display_name || '', maker: r.maker || '', label: r.label || '',
         series: r.series || '', release_date: r.release_date || '',
         performers: splitList(r.performers).map(pid => (name.get(pid) || {}).name).filter(Boolean),
         marks: g ? marksOf(markRows, g.genres, g.tags) : {},
@@ -94,7 +94,7 @@ function ruleTargets(ids) {
         const f = db.prepare('SELECT id, path, filename, hash FROM files WHERE id = ?').get(id);
         if (!f) return { id, from: '', to: '', status: 'error', error: '動画が見つかりません' };
         const ext = path.extname(f.path);
-        const stem = ruleStem(rule, valuesOf(f.hash, markRows), path.basename(f.path, ext), markRows);
+        const stem = ruleStem(rule, valuesOf(f.hash, markRows, path.basename(f.path, ext)), path.basename(f.path, ext), markRows);
         if (!stem) return { id, from: f.filename, to: '', status: 'error', error: 'ルールの項目が空なので名前を作れません' };
         try {
             const c = check(id, stem);

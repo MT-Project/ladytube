@@ -11,6 +11,7 @@ const EMPTY = {
     rating: 0, display_name: '', model_no: '', release_date: '',
     series: '', maker: '', label: '',
     directors: [], genres: [], performers: [], summary: '', url: '',
+    child_no: '', part_no: null,   // 親作品にまとめた動画の、子の品番と親での何番目か (works.js)
     tags: [],  // 動画のタグ (v3.17.0。保存で自動付与のタグが増えることがあるので、動画ページが保存のあと読み直す)
     // 同じ品番のパートすべてのジャンルとタグ (v3.22.0。ファイル名のカスタムの表があるときだけ。FANZA の確認画面の「ファイル名: 今 → 新」が、サーバーと同じカスタムの文字を作るため)
     part_genres: [], part_tags: []
@@ -60,8 +61,10 @@ exports.getMeta = (req, res) => {
             meta.performers = expandPerformers(row.performers);
             meta.summary = row.summary || '';
             meta.url = row.url || '';
+            meta.child_no = row.child_no || '';
+            meta.part_no = row.part_no || null;
         }
-        if (filemarks.load().length) { const g = filemarks.groupValues(file.hash, meta.model_no); meta.part_genres = g.genres; meta.part_tags = g.tags; }
+        if (filemarks.load().length) { const g = filemarks.groupValues(file.hash, meta.model_no, meta.child_no, file.filename); meta.part_genres = g.genres; meta.part_tags = g.tags; }
         res.json(meta);
     } catch (e) {
         console.error('[ext meta get]', e);
@@ -112,6 +115,12 @@ exports.putMeta = (req, res) => {
         // 作品紹介 (v3.13.0) は送られてきたときだけ書く (評価の保存など、作品紹介を持たない呼び出しで消さない)
         if (typeof b.summary === 'string') {
             db.prepare('UPDATE ext_video_meta SET summary = ? WHERE hash = ?').run(b.summary.trim() || null, hash);
+        }
+        // 子の品番と番号も送られてきたときだけ書く (同じ理由)
+        if (typeof b.child_no === 'string') {
+            const child = b.child_no.trim();
+            const part = parseInt(b.part_no, 10);
+            db.prepare(`UPDATE ext_video_meta SET child_no = ?, part_no = ?${child ? '' : ', child_prev = NULL'} WHERE hash = ?`).run(child || null, child && part > 0 ? part : null, hash);
         }
         // URL も送られてきたときだけ書く (同じ理由)
         if (url !== undefined) db.prepare('UPDATE ext_video_meta SET url = ? WHERE hash = ?').run(url || null, hash);

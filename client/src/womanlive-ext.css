@@ -1365,6 +1365,11 @@ body.wlext-setnav-on.wlext-setnav-open .wlext-settings-page { padding-left: 256p
 .wlext-rename-cur { font-size: 0.8rem; color: var(--text-secondary, #888); margin-bottom: 0.5rem; word-break: break-all; }
 .wlext-rename-input { flex: 1; min-width: 0; }
 .wlext-rename-ext { flex-shrink: 0; color: var(--text-secondary, #888); }
+.wlext-work-list { margin-top: 0.4rem; max-height: 40vh; overflow-y: auto; font-size: 0.85rem; }
+.wlext-work-row { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem 5.5rem; gap: 0.5rem; align-items: center; padding: 0.25rem 0; border-bottom: 1px solid var(--border-color, #eee); }
+.wlext-work-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wlext-work-row.head { color: var(--text-secondary, #888); font-size: 0.78rem; }
+@media (max-width: 640px) { .wlext-work-row { grid-template-columns: minmax(0, 1fr) 5rem; } .wlext-work-row .name { grid-column: 1 / -1; } .wlext-work-row.head .name { display: none; } }
 .wlext-rename-list { margin-top: 0.6rem; max-height: 50vh; overflow-y: auto; font-size: 0.85rem; }
 .wlext-rename-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.5rem; padding: 0.2rem 0; border-bottom: 1px solid var(--border-color, #eee); }
 .wlext-rename-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

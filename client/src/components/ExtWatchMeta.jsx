@@ -179,6 +179,7 @@ export function ExtMetaBlock({ meta }) {
     const row = (key, val) => rows.push([key, val]);
     if (meta.release_date) row('公開日', <>{formatYmd(meta.release_date)}<span className="wlext-release-ago">{formatYmAgo(meta.release_date)}</span></>);
     if (meta.model_no) row('品番', <LinkVal text={meta.model_no} token={'@' + searchToken('model', meta.model_no)} />);
+    if (meta.child_no) row('子の品番', <><LinkVal text={meta.child_no} token={'@' + searchToken('model', meta.child_no)} />{meta.part_no ? '（親の ' + meta.part_no + '番目）' : ''}</>);
     if (meta.series) row('シリーズ名', <ValEx text={meta.series} field="series" />);
     if (meta.maker) row('メーカー', <ValEx text={meta.maker} field="maker" />);
     if (meta.label) row('レーベル', <ValEx text={meta.label} field="label" />);

@@ -12,7 +12,7 @@
 // =============================================================
 const path = require('path');
 const { db, getSetting, setSetting, splitList, addTags, addGenres } = require('./db');
-const { cleanMarks, rowError, matchMarks } = require('./filerule.mjs');
+const { cleanMarks, rowError, matchMarks, nameNo } = require('./filerule.mjs');
 
 const KEY = 'ext_rename_marks';
 
@@ -28,11 +28,14 @@ function check(rows) {
 }
 const save = (rows) => setSetting(KEY, rows);
 
-// 同じ品番 (大文字小文字は区別しない) の全パートのジャンルとタグ。品番が無ければこの動画だけ
-function groupValues(hash, modelNo) {
+// 同じ品番 (大文字小文字は区別しない) の全パートのジャンルとタグ。品番が無ければこの動画だけ。
+// 子の品番の名前のファイル (親作品にまとめた動画。routes/works.js) は、ほかのパートと名前をそろえないので、その動画だけで決め、ほかのパートの分にも入れない
+const ownName = (filename, modelNo, childNo) => !!childNo && nameNo(path.parse(String(filename || '')).name, modelNo, childNo) === childNo;
+function groupValues(hash, modelNo, childNo, filename) {
+    if (ownName(filename, modelNo, childNo)) modelNo = '';
     const rows = modelNo
-        ? db.prepare(`SELECT e.genres, m.tags FROM ext_video_meta e JOIN files f ON f.hash = e.hash LEFT JOIN metadata m ON m.hash = e.hash
-            WHERE e.model_no = ? COLLATE NOCASE`).all(modelNo)
+        ? db.prepare(`SELECT e.genres, m.tags, e.child_no, f.filename FROM ext_video_meta e JOIN files f ON f.hash = e.hash LEFT JOIN metadata m ON m.hash = e.hash
+            WHERE e.model_no = ? COLLATE NOCASE`).all(modelNo).filter(r => !ownName(r.filename, modelNo, r.child_no))
         : db.prepare(`SELECT e.genres, m.tags FROM files f LEFT JOIN ext_video_meta e ON e.hash = f.hash LEFT JOIN metadata m ON m.hash = f.hash
             WHERE f.hash = ?`).all(hash);
     return { genres: rows.flatMap(r => splitList(r.genres)), tags: rows.flatMap(r => splitList(r.tags)) };

@@ -11,10 +11,10 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { ExtDialog } from './ExtDialog';
 import { extGet, extSend } from '../services/extApi';
 import { formatYmd } from '../utils/formatters';
-import { cachedMeta, loadMeta } from '../utils/videoMeta';
+import { cachedMeta, loadMeta, searchNo } from '../utils/videoMeta';
 import { toast } from '../utils/toast';
 import { isLocalPC } from '../utils/library';
-import { customsIn, marksOf, ruleStem } from '../utils/fileRule';
+import { customsIn, marksOf, nameNo, ruleStem } from '../utils/fileRule';
 import { briefText } from '../utils/richText';
 
 // 取り込む項目 (キーはサーバーの dmm.js mapItem の戻りに合わせる)。list は複数値、merge は今の値を消さずに足す
@@ -32,6 +32,8 @@ const FIELDS = [
     // 作品のページ (v3.15.0)。FANZA は API の URL
     { key: 'url', label: 'URL', cur: (m) => m.url || '' },
 ];
+// 親作品にまとめた動画 (child_no がある。ExtWorkGroup.jsx) で、親の値にそろえてある項目。子の商品の値では、確認画面は初めはチェックを外し、一括取得は埋めない
+const PARENT_KEYS = ['date', 'series', 'maker', 'label', 'directors'];
 const splitExt = (fn) => { const m = /^(.*?)(\.[^.]*)?$/.exec(fn || ''); return [m[1], m[2] || '']; };
 const mergeList = (cur, add) => { const out = (cur || []).slice(); (add || []).forEach(v => { if (!out.includes(v)) out.push(v); }); return out; };
 
@@ -64,7 +66,7 @@ export function MetaSelectDialog({ vid, items, onClose }) {
 
 export function MetaPreviewDialog({ vid, item, onClose }) {
     const meta = cachedMeta(vid) || {};
-    const [off, setOff] = useState({});   // チェックを外した項目 (キー → true。image はカバー画像)
+    const [off, setOff] = useState(() => (meta.child_no ? Object.fromEntries(PARENT_KEYS.map(k => [k, true])) : {}));   // チェックを外した項目 (キー → true。image はカバー画像)
     const toggle = (key) => (e) => setOff(o => ({ ...o, [key]: !e.target.checked }));
     // ファイル名のルール (v3.12.0)。名前を変えられるのは PC だけなので、ほかの端末では読まない
     const [cfg, setCfg] = useState(null);
@@ -101,7 +103,7 @@ export function MetaPreviewDialog({ vid, item, onClose }) {
         const marks = cfg.rename_marks?.length
             ? marksOf(cfg.rename_marks, off.genres ? pg : mergeList(pg, item.genres), meta.part_tags?.length ? meta.part_tags : (meta.tags || [])) : {};
         const st = ruleStem(cfg.rename_rule, {
-            model_no: meta.model_no, title: take('title', meta.display_name), release_date: take('date', meta.release_date),
+            model_no: nameNo(stem, meta.model_no, meta.child_no), title: take('title', meta.display_name), release_date: take('date', meta.release_date),
             performers: take('actresses', (meta.performers || []).map(p => p.name)), maker: take('maker', meta.maker),
             label: take('label', meta.label), series: take('series', meta.series), marks,
         }, stem, cfg.rename_marks);
@@ -131,7 +133,7 @@ export function MetaPreviewDialog({ vid, item, onClose }) {
             <div>
                 <div style={{ display: 'flex', gap: '1rem', marginBottom: '0.8rem' }}>
                     <ItemThumb item={item} />
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary,#888)' }}>チェックを付けた項目だけをメタデータに設定します。チェックを外した項目は今の値のままです。</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary,#888)' }}>チェックを付けた項目だけをメタデータに設定します。チェックを外した項目は今の値のままです。{meta.child_no && '親作品にまとめた動画なので、親にそろえた項目は初めからチェックを外しています。'}</div>
                 </div>
                 {rows.length || item.imageLarge
                     ? <div className="wlext-prev-grid">
@@ -181,9 +183,9 @@ const renameKeys = (cfg) => (cfg?.rename_on_fetch ? (customsIn(cfg.rename_rule).
 // 1本分。戻りは [結果, 名前の変更の結果, 候補 (multi のとき)]。結果は 'filled' (埋めた) / 'same' (埋める項目なし) / 'have' (選んだ項目に値がある。検索しない) /
 // 'none' / 'notfound' / 'multi'。検索や反映の失敗は投げる。keys は選んだ項目 (BULK_KEYS のキーの Set)。
 // rename: renameKeys の戻り。この項目を埋めたらファイル名もルールで変える (v3.12.0。設定「動画情報を取得したらルールで変える」)
-const wantOf = (meta, keys) => [FIELDS.filter(f => keys.has(f.key) && !isSet(f, f.cur(meta))), keys.has('image') && !meta.has_cover];
+const wantOf = (meta, keys) => [FIELDS.filter(f => keys.has(f.key) && !(meta.child_no && PARENT_KEYS.includes(f.key)) && !isSet(f, f.cur(meta))), keys.has('image') && !meta.has_cover];
 async function fetchOne(vid, meta, rename, keys) {
-    if (!meta.model_no) return ['none'];
+    if (!searchNo(meta)) return ['none'];
     const [want, wantImage] = wantOf(meta, keys);
     if (!want.length && !wantImage) return ['have'];
     const items = (await window.WLExt.dmmSearch(vid)).items || [];
@@ -224,9 +226,9 @@ export function BulkMetaFetchDialog({ ids, onDone, onClose, auto }) {
             let name = String(vid);
             try {
                 const meta = await loadMeta(vid);
-                name = (meta.model_no ? meta.model_no + '  ' : '') + (meta.file_name || '');
+                name = (searchNo(meta) ? searchNo(meta) + '  ' : '') + (meta.file_name || '');
                 const [res, rn, items] = await fetchOne(vid, meta, renameKeys(cfg), keys);
-                if (res === 'filled') s.filled++; else if (res === 'same') s.same++; else if (res === 'have') s.have++; else s.skipped.push({ vid, name, why: res, pn: meta.model_no, items });
+                if (res === 'filled') s.filled++; else if (res === 'same') s.same++; else if (res === 'have') s.have++; else s.skipped.push({ vid, name, why: res, pn: searchNo(meta), items });
                 if (rn?.status === 'done') s.renamed++;
                 if (rn?.status === 'error') s.skipped.push({ vid, name, why: 'rename', msg: rn.error });   // 詳細情報は埋めた。飛ばした数には入れない
             } catch (e) {
@@ -298,7 +300,7 @@ export function BulkMetaFetchDialog({ ids, onDone, onClose, auto }) {
             onSave={st ? null : start} saveLabel="取得する">
             <div style={{ fontSize: '0.85rem', lineHeight: 1.7 }}>
                 {auto && <div>スキャンで増えた動画のうち、品番があってメーカーが空の動画です。</div>}
-                <div>選んだ動画を品番で FANZA から検索し、品番の一致する商品が1つに決まれば、下で選んだ項目のうち<b>空のものだけ</b>を埋めます。候補が複数でも、品番の末尾の英字（DANDY-681A の A）で決まれば、それを使います。今の値がある項目は変えません。選んだ項目がすべて埋まっている動画は、検索せずに飛ばします。カバー画像は未設定のときだけ取得します。候補が複数で決まらなかった動画は、終わったあとの一覧の「選ぶ」で選べます。</div>
+                <div>選んだ動画を品番で FANZA から検索し、品番の一致する商品が1つに決まれば、下で選んだ項目のうち<b>空のものだけ</b>を埋めます。候補が複数でも、品番の末尾の英字（DANDY-681A の A）で決まれば、それを使います。今の値がある項目は変えません。選んだ項目がすべて埋まっている動画は、検索せずに飛ばします。親作品にまとめた動画は子の品番で検索し、親にそろえた項目（メーカー・レーベル・シリーズ名・作品監督・公開日）は埋めません。カバー画像は未設定のときだけ取得します。候補が複数で決まらなかった動画は、終わったあとの一覧の「選ぶ」で選べます。</div>
                 {!st && <div className="wlext-bulkfetch-keys">
                     <label className="all"><input type="checkbox" checked={keys.size === BULK_KEYS.length} onChange={(e) => setKeys(new Set(e.target.checked ? BULK_KEYS.map(k => k[0]) : []))}
                         ref={(el) => { if (el) el.indeterminate = keys.size > 0 && keys.size < BULK_KEYS.length; }} />すべて</label>
