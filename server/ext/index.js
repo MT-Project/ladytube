@@ -296,6 +296,7 @@ module.exports = function setupExt(app) {
 
     // -- 一括操作
     app.post('/ext/api/bulk/tags', bulk.tags);
+    app.post('/ext/api/bulk/meta/common', bulk.metaCommon);
     app.post('/ext/api/bulk/meta', bulk.meta);
     app.post('/ext/api/bulk/bookmark', bulk.bookmark);
     app.post('/ext/api/bulk/delete/check', bulk.deleteCheck);

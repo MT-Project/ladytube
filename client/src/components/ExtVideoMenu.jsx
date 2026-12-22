@@ -9,7 +9,7 @@
 //  ・動画ページの「その他」(ExtWatchMeta.jsx の ExtWatchFabs): watch を付けて開く。ページにボタンがある項目 (タグ・詳細・動画情報・ブックマーク・
 //    フォルダー/アプリ・端末に保存) は出さない。onDeleted は動画を削除したあと (ページを離れる)。ほかの操作のあとはページが library-updated で読み直す
 // done は操作が終わったら呼ぶ (選択の解除)。見た目は womanlive-ext.css の .wlext-sel-menu-* / .wlext-bm-dlg-*。
-// タグ追加は ExtPresetTagDialog.jsx、詳細情報編集は ExtMetaEdit.jsx の ExtBulkMetaDialog (開くときに読む。v3.13.0)、
+// タグ追加は ExtPresetTagDialog.jsx、詳細情報編集は ExtMetaEdit.jsx の ExtMetaEditDialog (1本) と ExtBulkMetaDialog (2本以上。開くときに読む。v3.13.0)、
 // 動画情報を取得は ExtMetaSearch.jsx の BulkMetaFetchDialog (開くときに読む。v3.15.0)。
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,6 +23,7 @@ import { toast } from '../utils/toast';
 import { pressable } from '../utils/pressable';
 import { openRenameDialog, openRuleRenameDialog } from '../utils/fileRule';
 import { openAutoShots } from '../utils/autoShots';
+import { loadMeta } from '../utils/videoMeta';
 import { openInApp, saveToDevice, videoFileUrl } from '../utils/openInApp';
 import { api } from '../services/api';
 import ExtPresetTagDialog from './ExtPresetTagDialog';
@@ -38,6 +39,16 @@ const openOnPC = (call, what) => (ids) => call(ids[0]).catch(e => toast(what + '
 function afterAction(done) {
     if (done) done();
     window.dispatchEvent(new Event('library-updated'));
+}
+
+// 詳細情報編集。1本なら動画ページと同じ画面、2本以上なら共通の値を入れた一括編集の画面
+async function doMeta(ids, done) {
+    const onDone = () => afterAction(done);
+    try {
+        const m = await import('./ExtMetaEdit');
+        if (ids.length === 1) openExtDialog(m.ExtMetaEditDialog, { vid: String(ids[0]), meta: await loadMeta(ids[0]), onDone });
+        else openExtDialog(m.ExtBulkMetaDialog, { ids, common: await extSend('POST', '/ext/api/bulk/meta/common', { ids }), onDone });
+    } catch (e) { toast('詳細情報を読み込めませんでした: ' + e.message, 'error'); }
 }
 
 // ファイル名から品番を入れる (server/ext/modelno.js)。入っている品番は変えない。選択は解かない
@@ -89,7 +100,7 @@ export default function ExtVideoMenu({ ids, anchor, done, onClose, onQuickView, 
                 {onQuickView && <div className="wlext-sel-menu-item" onClick={run(() => onQuickView())} {...pressable()}><Icon name="image" size={15} /><span>クイックビュー</span></div>}
                 {!watch && <>
                     <div className="wlext-sel-menu-item" onClick={run(doTags)} {...pressable()}><Icon name="tag" size={15} /><span>タグ追加</span></div>
-                    <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaEdit').then(m => openExtDialog(m.ExtBulkMetaDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="pencil" size={15} /><span>詳細情報編集</span></div>
+                    <div className="wlext-sel-menu-item" onClick={run(doMeta)} {...pressable()}><Icon name="pencil" size={15} /><span>詳細情報編集</span></div>
                     <div className="wlext-sel-menu-item" onClick={run((ids, done) => import('./ExtMetaSearch').then(m => openExtDialog(m.BulkMetaFetchDialog, { ids, onDone: () => afterAction(done) })))} {...pressable()}><Icon name="search" size={15} /><span>動画情報を取得</span></div>
                     <div className="wlext-sel-menu-item" onClick={run(doBookmark)} {...pressable()}><Icon name="bookmark-add" size={15} /><span>ブックマーク追加</span></div>
                     {/* 1本のときだけ、動画ページと同じ「フォルダーを開く / アプリで再生」(PC) と「端末に保存 / アプリで開く」(タッチ端末)。v3.27.0 */}

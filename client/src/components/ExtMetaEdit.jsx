@@ -1,6 +1,6 @@
 // LadyTube: 詳細情報の編集ダイアログ (openExtDialog で開く。見た目は womanlive-ext.css の .wlext-field・.wlext-chips・.wlext-suggest)。
-//  ・ExtMetaEditDialog: 動画ページの「詳細情報を編集」(ExtWatchMeta.jsx)。v3.2.1 までは拡張の videometa.js。作品紹介の欄はこちらだけ (v3.13.0)
-//  ・ExtBulkMetaDialog: 検索画面の一括操作 / ⋮ の「詳細情報編集」(ExtVideoMenu.jsx)。入力した項目だけ上書きし、表示動画名は無い。URL はある (v3.15.1)
+//  ・ExtMetaEditDialog: 動画ページの「詳細情報を編集」(ExtWatchMeta.jsx) と、検索画面で1本だけ選んだとき。v3.2.1 までは拡張の videometa.js。作品紹介の欄はこちらだけ (v3.13.0)
+//  ・ExtBulkMetaDialog: 検索画面の一括操作 / ⋮ の「詳細情報編集」で2本以上のとき。全部に共通する値を初めに出し、変えた項目だけ書く。表示動画名と作品紹介は無い
 // 入力欄は ExtChipInput.jsx (監督・ジャンル) とここの PerformerInput (出演者)。拡張の WL.chipInput / WL.performerInput と同じ形と動き。
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -61,7 +61,7 @@ function PerformerInput({ values, setValues }) {
     );
 }
 
-// 両方のダイアログの入力欄。m は初めの値 (一括は空)。読み出しは返す read()
+// 両方のダイアログの入力欄。m は初めの値 (一括は共通の値)。読み出しは返す read()
 function useMetaForm(m) {
     const rating = useRef(m.rating || 0);
     const refs = { display: useRef(null), model: useRef(null), release: useRef(null), series: useRef(null), maker: useRef(null), label: useRef(null) };
@@ -89,14 +89,15 @@ function useMetaForm(m) {
     return { fields, read, displayName: () => val('display') };
 }
 
-export function ExtMetaEditDialog({ vid, meta, onClose }) {
+// onDone は保存したあと (検索画面から開いたときだけ。選択の解除と一覧の取り直し)
+export function ExtMetaEditDialog({ vid, meta, onDone, onClose }) {
     const { fields, read, displayName } = useMetaForm({ ...metaToPayload(meta), performersFull: meta.performers });
     const summary = useRef(null);   // 作品紹介 (v3.13.0。一括の編集には無い)
     const url = useRef(null);       // 作品のページの URL (v3.15.0。1つだけ。一括の編集にもある)
     const save = async () => {
         const u = url.current.value.trim();
         if (u && !normalizeUrl(u)) { toast('URL は http か https で始まるものだけです', 'error'); return; }
-        try { await saveMeta(vid, { ...read(), display_name: displayName(), summary: summary.current.value, url: normalizeUrl(u) }); toast('保存しました', 'success'); onClose(); }
+        try { await saveMeta(vid, { ...read(), display_name: displayName(), summary: summary.current.value, url: normalizeUrl(u) }); toast('保存しました', 'success'); onClose(); onDone?.(); }
         catch (e) { toast('保存に失敗: ' + e.message, 'error'); }
     };
     return (
@@ -118,26 +119,41 @@ export function ExtMetaEditDialog({ vid, meta, onClose }) {
     );
 }
 
-// onDone は適用したあと (選択の解除と一覧の取り直し)
-export function ExtBulkMetaDialog({ ids, onDone, onClose }) {
-    const { fields, read } = useMetaForm({});
-    const url = useRef(null);   // 作品のページの URL (v3.15.1)。入れたときだけ、選んだ動画すべてを上書きする
+// 初めの値 (init) から変えた項目だけ。複数の値の項目は、足した値と外した値に分ける (動画ごとに違うほかの値を消さないため)
+function changesOf(init, now) {
+    const out = { set: {}, add: {}, remove: {} };
+    Object.keys(now).forEach(k => {
+        if (!Array.isArray(now[k])) { if (now[k] !== init[k]) out.set[k] = now[k]; return; }
+        const add = now[k].filter(x => !init[k].includes(x)), remove = init[k].filter(x => !now[k].includes(x));
+        if (add.length) out.add[k] = add;
+        if (remove.length) out.remove[k] = remove;
+    });
+    return out;
+}
+
+// common は選んだ動画すべてに共通する値 (/ext/api/bulk/meta/common)。onDone は適用したあと (選択の解除と一覧の取り直し)
+export function ExtBulkMetaDialog({ ids, common, onDone, onClose }) {
+    const { fields, read } = useMetaForm({ ...common, performersFull: common.performers });
+    const url = useRef(null);   // 作品のページの URL (v3.15.1)
     const save = async () => {
         const u = url.current.value.trim();
         if (u && !normalizeUrl(u)) { toast('URL は http か https で始まるものだけです', 'error'); return; }
-        try { const r = await extSend('POST', '/ext/api/bulk/meta', { ids, meta: { ...read(), url: normalizeUrl(u) } }); toast(r.count + '件を更新しました' + (r.tags_added ? '（シリーズのタグを ' + r.tags_added + '件に追加）' : ''), 'success'); onClose(); onDone(); }
+        const init = { ...metaToPayload(common), release_date: toDateInput(common.release_date), url: normalizeUrl(common.url) };
+        const c = changesOf(init, { ...read(), url: normalizeUrl(u) });
+        if (![c.set, c.add, c.remove].some(o => Object.keys(o).length)) { toast('変えた項目はありません'); onClose(); return; }
+        try { const r = await extSend('POST', '/ext/api/bulk/meta', { ids, ...c }); toast(r.count + '件を更新しました' + (r.tags_added ? '（シリーズのタグを ' + r.tags_added + '件に追加）' : ''), 'success'); onClose(); onDone(); }
         catch (e) { toast('失敗: ' + e.message, 'error'); }
     };
     return (
         <ExtDialog title={'詳細情報を一括編集（' + ids.length + '件）'} onClose={onClose} onSave={save} saveLabel="適用">
             <div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary,#888)', marginBottom: '0.6rem' }}>入力した項目のみ上書きします（空欄は変更しません）。ジャンルは既存に追加します。表示動画名は一括では変更できません。</div>
-                <Field label="評価（★を選ぶと一括設定）"><div>{fields.rating}</div></Field>
-                <Field label="出演者（上書き）">{fields.performers}</Field>
-                <Field label="ジャンル（追加）">{fields.genres}</Field>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary,#888)', marginBottom: '0.6rem' }}>選んだ動画すべてに共通する値だけを表示しています。変えた項目だけを全部の動画に反映し、表示された値を消すと全部の動画から消えます。出演者・ジャンル・監督は、足した分と外した分だけを反映します。</div>
+                <Field label="評価"><div>{fields.rating}</div></Field>
+                <Field label="出演者">{fields.performers}</Field>
+                <Field label="ジャンル">{fields.genres}</Field>
                 {fields.rest}
-                <Field label="URL（作品のページ。上書き）">
-                    <input ref={url} className="wlext-input" type="url" placeholder="https://" />
+                <Field label="URL（作品のページ）">
+                    <input ref={url} className="wlext-input" type="url" placeholder="https://" defaultValue={common.url || ''} />
                 </Field>
             </div>
         </ExtDialog>

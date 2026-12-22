@@ -28,6 +28,8 @@ function expandPerformers(idsCsvLines) {
     return out;
 }
 
+exports.expandPerformers = expandPerformers;   // 一括編集の初めの値 (bulk.js の metaCommon) でも使う
+
 // GET /ext/api/video/:id/meta
 exports.getMeta = (req, res) => {
     try {

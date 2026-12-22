@@ -1,11 +1,12 @@
 // =============================================================
 // 一括操作 (検索結果で選択した複数動画への処理)
-//  ・タグ追加(union) / 詳細メタ上書き(ジャンルはunion) / ブックマーク一括追加 / 削除
+//  ・タグ追加(union) / 詳細メタの編集(変えた項目だけ) / ブックマーク一括追加 / 削除
 // =============================================================
 const fs = require('fs');
 const path = require('path');
 const { db, splitList, joinList, getSetting, addTags, IMG_EXTS } = require('../db');
 const seriestags = require('./seriestags');
+const { expandPerformers } = require('./meta');
 const trash = require('../trash');
 const { normalizeUrl } = require('../perfurl.mjs');
 
@@ -34,63 +35,72 @@ exports.tags = (req, res) => {
     } catch (e) { console.error('[ext bulk tags]', e); res.status(500).json({ error: e.message }); }
 };
 
-// POST /ext/api/bulk/meta  { ids, meta }
-//  入力された項目のみ上書き(空欄は変更なし)。ジャンルは既存に追加(union)。表示動画名は不変。
-//  URL (作品のページ。v3.15.1) も入力されたときだけ上書きする。http/https でなければ何も書かずに 400
+// 一括編集で扱う項目。表示動画名と作品紹介は動画ごとに違うので扱わない
+const TEXT_KEYS = ['model_no', 'release_date', 'series', 'maker', 'label', 'url'];
+const LIST_KEYS = ['directors', 'genres', 'performers'];
+
+// POST /ext/api/bulk/meta/common  { ids }
+//  選んだ動画すべてに共通する値 (一括編集の初めの値)。1つの値の項目は全部同じときだけ、複数の値の項目は全部の動画にある値だけ。
+//  違う項目と、1本でも空の項目は空
+exports.metaCommon = (req, res) => {
+    try {
+        const { ids } = req.body || {};
+        if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'ids が必要です' });
+        const getMeta = db.prepare('SELECT * FROM ext_video_meta WHERE hash = ?');
+        let c = null;
+        eachHash(ids, (hash) => {
+            const row = getMeta.get(hash) || {};
+            const m = { rating: row.rating || 0 };
+            TEXT_KEYS.forEach(k => { m[k] = String(row[k] || '').trim(); });
+            LIST_KEYS.forEach(k => { m[k] = splitList(row[k]); });
+            if (!c) { c = m; return; }
+            if (c.rating !== m.rating) c.rating = 0;
+            TEXT_KEYS.forEach(k => { if (c[k] !== m[k]) c[k] = ''; });
+            LIST_KEYS.forEach(k => { const have = new Set(m[k]); c[k] = c[k].filter(x => have.has(x)); });
+        });
+        if (!c) return res.status(404).json({ error: '動画が見つかりません' });
+        res.json({ ...c, performers: expandPerformers(joinList(c.performers)) });
+    } catch (e) { console.error('[ext bulk meta common]', e); res.status(500).json({ error: e.message }); }
+};
+
+// POST /ext/api/bulk/meta  { ids, set, add, remove }
+//  変えた項目だけを受け取る (送られてこない項目は変えない)。表示動画名と作品紹介は不変。
+//   set: { rating, model_no, … url } 1つの値の項目。空は全部の動画から消す
+//   add / remove: { genres, directors, performers } 複数の値の項目。足す値と外す値だけで、動画ごとに違うほかの値は残す
+//  URL は http/https でなければ何も書かずに 400
 exports.meta = (req, res) => {
     try {
-        const { ids, meta } = req.body || {};
-        const m = meta || {};
+        const { ids, set, add, remove } = req.body || {};
         if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'ids が必要です' });
-        const urlIn = (m.url == null ? '' : String(m.url)).trim();
-        const url = normalizeUrl(urlIn);
-        if (urlIn && !url) return res.status(400).json({ error: 'URL は http か https で始まるものだけです' });
-        const setUrl = db.prepare('UPDATE ext_video_meta SET url = ? WHERE hash = ?');
+        // 更新する前から開いていた画面は、全部の項目を meta で送ってくる (空欄は「変えない」の意味だった)
+        if (!set || !add || !remove) return res.status(400).json({ error: '画面が古いため保存できません。ページを読み直してください' });
 
-        const rating = Math.max(0, Math.min(5, parseInt(m.rating, 10) || 0));
-        const performerIds = Array.isArray(m.performers)
-            ? m.performers.map(p => (typeof p === 'object' ? p && p.id : p)).filter(x => x !== undefined && x !== null).map(String)
-            : [];
-        const directors = Array.isArray(m.directors) ? m.directors : [];
-        const genresIn = Array.isArray(m.genres) ? m.genres : [];
-        const sv = (k) => (m[k] == null ? '' : String(m[k])).trim();
+        const next = {};
+        TEXT_KEYS.forEach(k => { if (k in set) next[k] = String(set[k] == null ? '' : set[k]).trim() || null; });
+        if (next.url && !(next.url = normalizeUrl(next.url))) return res.status(400).json({ error: 'URL は http か https で始まるものだけです' });
+        if ('rating' in set) next.rating = Math.max(0, Math.min(5, parseInt(set.rating, 10) || 0));
+        const strs = (v) => (Array.isArray(v) ? v : []).map(x => String(x).trim()).filter(Boolean);
+        const lists = LIST_KEYS.map(k => ({ k, add: strs(add[k]), remove: new Set(strs(remove[k])) })).filter(l => l.add.length || l.remove.size);
 
         const getMeta = db.prepare('SELECT * FROM ext_video_meta WHERE hash = ?');
-        const upsert = db.prepare(`
-            INSERT INTO ext_video_meta
-                (hash, rating, display_name, model_no, release_date, series, maker, label, directors, genres, performers, updated_at)
-            VALUES (@hash, @rating, @display_name, @model_no, @release_date, @series, @maker, @label, @directors, @genres, @performers, CURRENT_TIMESTAMP)
-            ON CONFLICT(hash) DO UPDATE SET
-                rating=@rating, model_no=@model_no, release_date=@release_date, series=@series,
-                maker=@maker, label=@label, directors=@directors, genres=@genres, performers=@performers,
-                updated_at=CURRENT_TIMESTAMP
-        `); // display_name は ON CONFLICT で更新しない(=保持)
+        const ensure = db.prepare('INSERT OR IGNORE INTO ext_video_meta (hash) VALUES (?)');
+        const cols = [...Object.keys(next), ...lists.map(l => l.k)];
+        if (!cols.length) return res.json({ success: true, count: 0, tags_added: 0 });
+        const update = db.prepare('UPDATE ext_video_meta SET ' + cols.map(k => k + ' = @' + k).join(', ') + ', updated_at = CURRENT_TIMESTAMP WHERE hash = @hash');
 
         let count = 0, tagged = 0;
         db.transaction(() => {
             count = eachHash(ids, (hash) => {
                 const cur = getMeta.get(hash) || {};
-                // ジャンル: 既存 + 入力 (union)
-                const genres = splitList(cur.genres);
-                genresIn.forEach(g => { const gg = String(g).trim(); if (gg && !genres.includes(gg)) genres.push(gg); });
-
-                const series = sv('series') || cur.series || null;
-                upsert.run({
-                    hash,
-                    rating: rating > 0 ? rating : (cur.rating || 0),
-                    display_name: cur.display_name || null,
-                    model_no: sv('model_no') || cur.model_no || null,
-                    release_date: sv('release_date') || cur.release_date || null,
-                    series,
-                    maker: sv('maker') || cur.maker || null,
-                    label: sv('label') || cur.label || null,
-                    directors: directors.length ? joinList(directors) : (cur.directors || null),
-                    performers: performerIds.length ? joinList(performerIds) : (cur.performers || null),
-                    genres: joinList(genres),
+                const row = { ...next, hash };
+                lists.forEach(l => {
+                    const kept = splitList(cur[l.k]).filter(x => !l.remove.has(x));
+                    row[l.k] = joinList([...new Set([...kept, ...l.add])]);
                 });
-                if (url) setUrl.run(url, hash);
+                ensure.run(hash);
+                update.run(row);
                 // シリーズが変わった動画には、そのシリーズのルールのタグを足す (seriestags.js)
-                if (seriestags.onSeries(hash, cur.series, series).length) tagged++;
+                if ('series' in next && seriestags.onSeries(hash, cur.series, next.series).length) tagged++;
             });
         })();
         res.json({ success: true, count, tags_added: tagged });
